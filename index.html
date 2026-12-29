@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery and release engineering · Fieldnotes</title><link rel="stylesheet" href="assets/course.css">
+<script defer src="assets/course.js"></script></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><a href="#home">Delivery <span>/</span> Fieldnotes</a><a href="#progress">Progress</a>
+<button id="theme" type="button" hidden aria-pressed="false">Dark theme</button></header>
+<div class="layout"><aside><details id="contents" open><summary>Course contents</summary>
+<nav aria-label="Full course order"><a href="#home">Overview</a><h3>Integration and checks</h3><ul><li><a href="#CI01">CI01 · Git internals</a></li><li><a href="#CI02">CI02 · Integration strategies</a></li><li><a href="#CI03">CI03 · Continuous integration</a></li><li><a href="#CI04">CI04 · Reproducible builds</a></li><li><a href="#CI05">CI05 · Container images</a></li><li><a href="#CI06">CI06 · Artifact identity</a></li><li><a href="#CI07">CI07 · GitHub Actions</a></li><li><a href="#CI08">CI08 · GitLab CI/CD</a></li><li><a href="#CI09">CI09 · Quality gates</a></li></ul><h3>Promotion and recovery</h3><ul><li><a href="#CI10">CI10 · Environment promotion</a></li><li><a href="#CI11">CI11 · Release manifest and versioning</a></li><li><a href="#CI12">CI12 · Deployment patterns</a></li><li><a href="#CI13">CI13 · Helm delivery</a></li><li><a href="#CI14">CI14 · GitOps and Argo CD</a></li><li><a href="#CI15">CI15 · Infrastructure delivery</a></li><li><a href="#CI16">CI16 · Supply chain controls</a></li><li><a href="#CI17">CI17 · Rollback and schema changes</a></li><li><a href="#CI18">CI18 · Release incident</a></li></ul></nav>
+</details></aside><main id="main" tabindex="-1">
+<article id="home" tabindex="-1"><header class="hero"><p class="eyebrow">Month 2 / Delivery and release engineering</p>
+<h1 tabindex="-1">Ship only what<br>you <em>reviewed</em>.</h1>
+<p class="lede">A ten-minute data delivery service says it ran successfully. Did the reader see the right records on time, from the artifact you actually tested?</p>
+<div class="actions"><a class="primary" href="#CI01">Start CI01 →</a><a id="resume" href="#CI01" hidden>Resume</a></div></header>
+<section><h2>Study in dependency order</h2><p>Use the full order in Course contents, or follow weeks 7 and 8 below for the intensive path. Further study is fully authored but not a prerequisite for week 8.</p>
+<section><h3>Week 7</h3><ol><li><a href="#CI01">CI01 · Git internals</a></li><li><a href="#CI02">CI02 · Integration strategies</a></li><li><a href="#CI03">CI03 · Continuous integration</a></li><li><a href="#CI04">CI04 · Reproducible builds</a></li><li><a href="#CI05">CI05 · Container images</a></li><li><a href="#CI06">CI06 · Artifact identity</a></li><li><a href="#CI07">CI07 · GitHub Actions</a></li><li><a href="#CI09">CI09 · Quality gates</a></li></ol></section><section><h3>Week 8</h3><ol><li><a href="#CI10">CI10 · Environment promotion</a></li><li><a href="#CI11">CI11 · Release manifest and versioning</a></li><li><a href="#CI12">CI12 · Deployment patterns</a></li><li><a href="#CI13">CI13 · Helm delivery</a></li><li><a href="#CI14">CI14 · GitOps and Argo CD</a></li><li><a href="#CI15">CI15 · Infrastructure delivery</a></li><li><a href="#CI16">CI16 · Supply chain controls</a></li><li><a href="#CI17">CI17 · Rollback and schema changes</a></li><li><a href="#CI18">CI18 · Release incident</a></li></ol></section><section><h3>Further study (+)</h3><ol><li><a href="#CI08">CI08 · GitLab CI/CD</a></li></ol></section></section><section><h2>Prepare your lab</h2><p>Bring Git, shell, container, Kubernetes rollout and basic Terraform experience. Use Python 3.10+, Git 2.28+, a C17 compiler and Make for local verification. Helm and Terraform add offline integration; container integration is explicit opt-in. Start each command in the checkout root.</p>
+<p>Everything is synthetic: no pushes, provider credentials, real approvals, shared clusters or alerts. <a href="README.md">Setup and verification</a> · <a href="plan.md">Authoring and acceptance ledger</a>.</p></section></article>
+<article id="CI01" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI01 / Week 7</p>
+<h1 tabindex="-1">Git internals</h1><p class="outcome">Trace commits, trees, refs, tags and detached HEAD through a release.</p></header>
+<p class="lede">You reviewed a commit at 09:00. At 09:03 main advances. What exactly goes into a tag created at 09:04?</p>
+<section><h2>Follow the object, not the name</h2>
+<p>In the Git you already use, checkout and merge appear to move files. Underneath, Git stores objects and movable names separately. A <strong>blob</strong> stores file bytes without a filename. A <strong>tree</strong> stores names, modes and references to blobs or nested trees. A <strong>commit</strong> names a root tree, parent commits and metadata such as the author and message. It identifies a snapshot together with its history context. Two commits can name the same tree and still have different identities because their parents or metadata differ.</p>
+<p>A <strong>ref</strong> is a name for an object. When <code>HEAD</code> names the branch ref <code>refs/heads/main</code>, publishing a new local commit advances main; the previous commit is unchanged. In detached HEAD, HEAD names a commit directly. You can inspect or build it without moving main. A lightweight tag names an object directly; an annotated tag names a tag object that itself names the target. An annotated tag is not automatically signed, and a tag ref can be rewritten by someone with permission. Teams protect release tags as policy.</p>
+<figure data-object="topology" data-source="git-ref-graph">
+<strong class="eyebrow">Object graph after the repair</strong>
+<div class="scroll" tabindex="0" role="region" aria-label="Git references and history">
+<svg class="obj-svg" viewBox="0 0 630 255" role="img" aria-labelledby="git-title git-desc">
+<title id="git-title">The tag and main resolve to different commits</title><desc id="git-desc">Main points to X. Tag v1.0.0, through its annotation, and detached HEAD point to R. X has parent R. R has parent B and names the reviewed file tree.</desc>
+<defs><marker id="git-arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<g class="nodes"><rect x="16" y="18" width="144" height="36"/><rect x="233" y="18" width="144" height="36"/><rect x="450" y="18" width="158" height="36"/><rect x="16" y="126" width="144" height="40"/><rect x="233" y="126" width="144" height="40"/><rect x="450" y="126" width="158" height="40"/><rect x="233" y="202" width="144" height="36"/></g>
+<g class="edges" marker-end="url(#git-arrow)"><path d="M88 54 V126"/><path d="M305 54 V126"/><path d="M529 54 V90 H350 V126"/><path d="M160 146 H233"/><path d="M377 146 H450"/><path d="M305 166 V202"/></g>
+<g text-anchor="middle"><text x="88" y="41">main</text><text x="305" y="41">v1.0.0 · tag</text><text x="529" y="41">detached HEAD</text><text x="88" y="151">X · unrelated</text><text x="305" y="151">R · reviewed</text><text x="529" y="151">B · baseline</text><text x="305" y="226">reviewed tree</text><text x="197" y="135">parent</text><text x="413" y="135">parent</text></g>
+</svg></div><figcaption>X includes an unrelated file. The arrow from X to R is ancestry, not permission to ship X.</figcaption></figure>
+<p>Suppose B contains the service’s delivery file (101, 102 and 103), R adds an operator note, and X adds an unrelated feature file. Tagging HEAD while attached to main after X tags X. A correct repair names R. <code>v1.0.0^{}</code> recursively dereferences the annotation to its target; <code>v1.0.0^</code> selects the target commit’s first parent. These suffixes answer different questions. <code>ls-tree</code> answers what files are present even when your working tree is elsewhere. A green build of X would not change what either ref resolves to.</p>
+<p>Reference: <a href="https://git-scm.com/book/en/v2/Git-Internals-Git-Objects">Git’s object model</a> and <a href="https://git-scm.com/docs/gitrevisions">revision syntax</a>.</p>
+</section>
+<section id="CI01-lab"><h2>Experiment: tag the reviewed snapshot</h2>
+<p>From the <code>cicd-learn</code> checkout root, allow five minutes; use Python 3.10+ and Git 2.28+. No remote is configured. Predict which tag shows <code>unselected.txt</code> before running <a href="labs/git_objects.py">the experiment</a>.</p>
+<pre tabindex="0" aria-label="Run the Git experiment"><code>python3 labs/git_objects.py</code></pre>
+<p>The script creates an empty main, writes three commits, tags the wrong tip, detaches at R and creates the corrected tag. Read the variable commit IDs and tree-entry IDs, then look for <code>REJECT wrong: contains unselected.txt</code> and <code>PASS v1.0.0: reviewed snapshot only</code>. The second line is justified by a positive tree check, not just the presence of an annotation. A corrected tag that resolves to X, or one that resolves to R but still contains the unrelated file, falsifies the release claim. Force neither a real ref nor a cleanup command: the disposable directory is removed on exit.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Predict the result if X is already merged before the approved change and R is now a descendant of X. Is tagging R enough?</p>
+<details data-object="disclosure" data-source="CI01-answer"><summary>Worked answer</summary><p>No. R’s tree may already contain X. Start from the known baseline and replay just the approved change, then check the resulting tree and ancestry. If that change depends on X, fail closed rather than quietly including it.</p></details>
+<ul><li>Save the two resolutions and the file lists that distinguish them.</li><li>Explain why an annotated tag is different from its target and why detached HEAD did not rewind main.</li></ul>
+<p>Next: construct a candidate when the desired changes are not a contiguous prefix of main.</p>
+</section>
+
+<p><a href="#progress" data-record="CI01">Record CI01 evidence</a></p>
+<nav class="pager" aria-label="CI01 lesson navigation"><span>Previous: <a href="#home">Overview</a></span><span>Next: <a href="#CI02">CI02 · Integration strategies</a></span></nav>
+</article><article id="CI02" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI02 / Week 7</p>
+<h1 tabindex="-1">Integration strategies</h1><p class="outcome">Model a single main branch, selective promotion, grouped changes and a hotfix.</p></header>
+<p class="lede">Main builds cleanly with both pull requests. Why is shipping its tip the wrong implementation of “ship the approved one”?</p>
+<section><h2>Integration is not release authorization</h2>
+<p>Keep one durable integration branch, <code>main</code>. Merge small changes into it frequently and send the successful tip build to DEV automatically. Integration proves that the current set works together under its checks. It does not independently authorize every feature for production. An eligibility label is an explicit nomination of one pull request, not approval to promote any branch containing that request. A Release PR is a distinct review of the selected set and the resulting candidate.</p>
+<p>Suppose baseline B is in production and main receives A (reader notes), then U (unselected preview), then D and F (a format declaration and a consumer that needs it). Main now has the snapshot B+A+U+D+F. To release A, D and F, start from B and <em>cherry-pick</em> their changes in integration order. Cherry-pick applies the change relative to a commit’s parent onto a different parent. Its result can have a different commit ID from the source PR; keep both identities. D and F form an atomic feature group: picking only F can pass a shallow startup check yet publish rows without the format D defines. The model rejects a partial group before materializing it.</p>
+<p>When the patch does not apply cleanly, or when a semantic dependency on U is uncovered, stop. Review the adapted diff as new evidence or defer the entire group. Never add U merely to make a candidate green. A second long-lived release branch would make it easier to drift from main; a fresh detached candidate is enough here. Feature flags are another choice when the build can safely include inactive code, but the binary still contains U, so flags alone would not satisfy this course’s absence requirement.</p>
+<p>A hotfix H follows the same rule: integrate it into main to avoid losing it later, reconstruct B+H, and test and review that release on its own. If a hotfix reaches production during another review, that older review is stale: use the new baseline, rebuild the changed candidate, and obtain fresh evidence. A fast path shortens queueing; it never changes what must be proven.</p>
+</section>
+<section id="CI02-lab"><h2>Experiment: replay selection from the baseline</h2>
+<p>From the checkout root, with Python and Git, allow eight minutes. Predict the result of nominating PR-12 with no eligibility, selecting PR-15 without its schema companion, then cherry-picking PR-14 alone. The <a href="labs/release.py">single-run release lab</a> performs those controls before staging.</p>
+<pre tabindex="0" aria-label="Run selection controls"><code>python3 labs/release.py</code></pre>
+<p>Expect <code>REJECT missing eligibility</code>, <code>REJECT partial group</code> and <code>PASS hotfix from last release, not main</code>. Repair the group by selecting PR-13 and PR-15 together with PR-11, as the program does; the corrected candidate passes only after the later staging and canary steps. Hotfix presence plus absence of <code>extra.txt</code> is the verification: seeing it in the reconstructed artifact would falsify the hotfix claim even if all Git commands returned zero. Files and object IDs exist only in an automatically cleaned disposable repository unless you export evidence in CI18.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>PR-15 applies cleanly without PR-13 but would misread old payloads. Do you need a group constraint if cherry-pick succeeds?</p>
+<details data-object="disclosure" data-source="CI02-answer"><summary>Worked answer</summary><p>Yes. Clean application tests text compatibility, not runtime semantics. Keep both PRs in one atomic group, test old and new readers against the candidate, and review the candidate based on those observations.</p></details>
+<ul><li>Record the selected group, excluded PR and the hotfix baseline.</li><li>Explain the difference between a merge to main and authorization to promote a selected artifact.</li></ul>
+<p>Next: describe the machine that can enforce this separation on every event.</p>
+</section>
+
+<p><a href="#progress" data-record="CI02">Record CI02 evidence</a></p>
+<nav class="pager" aria-label="CI02 lesson navigation"><span>Previous: <a href="#CI01">CI01 · Git internals</a></span><span>Next: <a href="#CI03">CI03 · Continuous integration</a></span></nav>
+</article><article id="CI03" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI03 / Week 7</p>
+<h1 tabindex="-1">Continuous integration</h1><p class="outcome">Define triggers, dependencies, failure handling and required checks.</p></header>
+<p class="lede">A push starts four jobs. The fixture fails, but the final report uploads successfully. Should the branch be considered green?</p>
+<section><h2>Turn events into an evidence graph</h2>
+<p>Continuous integration runs repeatable checks when a proposed change or integration revision appears. A <strong>trigger</strong> decides whether a pipeline exists. A <strong>dependency</strong> decides whether a job is eligible to run after another job. A <strong>required check</strong> is a repository policy which prevents a protected transition until the named check has actually succeeded on the correct revision. A job that lints valid YAML is not proof that the candidate can deliver a correct file.</p>
+<p>Model checks → build evidence → environment action. A pull request executes checks but has no environment action. A push of main executes checks, builds its artifact, then deploys to DEV. A separately reviewed release does the same independent check on the candidate and allows a run of the promotion gate. Explicitly encode which checks are required. A path filter can unintentionally suppress a required result; GitHub can leave a filtered workflow’s expected check pending. Use a stable summary job when the system needs a single required name: it must calculate success based on all mandatory dependencies, not its own ability to print a report.</p>
+<p>In a worked main push, the C fixture exits 1 on duplicate 102. The test step reports failure, its build successor is skipped, and there is no artifact to deploy. A report step conditioned to run despite failure should upload diagnostics, not emit the proof used to promote. A runner disappearing mid-job is a different failure: no pass is known, and retrying should use the same pinned revision. Bound retries and give the strongest indication (test fail, canceled, absent, timed out) rather than collapsing all states into “not red.”</p>
+<p>Parallelize independent Python checks and render checks only when their inputs agree. A stale green result from revision P does not prove revision Q. Keep caches disposable and bind release artifacts to the candidate, producer run and expected digest. See the <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax">workflow syntax and status conditions</a> for platform-specific behavior.</p>
+</section>
+<section id="CI03-lab"><h2>Experiment: fail a dependency before any deployment</h2>
+<p>From the checkout root with Python, allow six minutes. Predict jobs for a failing main push and a successful pull request; then run the <a href="labs/experiments.py">local scheduler model</a>. It has no hosted resources to clean up.</p>
+<pre tabindex="0" aria-label="Trace pipeline conditions"><code>python3 labs/experiments.py ci</code></pre>
+<p>Expect <code>FAIL fixture → downstream SKIP; repaired main → DEV RUN; reviewed release → prod-sim RUN</code>. The program also checks that an unreviewed release cannot run promotion. Repair is modeled by passing the check on the corrected input, not by relaxing the downstream condition. DEV RUN after failed checks or any deployment on a pull request would falsify the graph. The scratch directory is automatically removed; this verifies a model, not a hosted required-check setting.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>An aggregator is allowed to report even on cancellation. How should it treat one canceled required job and two successes?</p>
+<details data-object="disclosure" data-source="CI03-answer"><summary>Worked answer</summary><p>Do not mark the candidate eligible. Run the report if useful, but require an explicit successful result for every mandatory job bound to the exact revision.</p></details>
+<ul><li>Record the event, check outcome and downstream decision for all three allowed event types.</li><li>Identify which edge prevents a broken file from reaching an environment.</li></ul>
+<p>Next: determine whether two jobs that “build the same source” have actually built the same bytes.</p>
+</section>
+
+<p><a href="#progress" data-record="CI03">Record CI03 evidence</a></p>
+<nav class="pager" aria-label="CI03 lesson navigation"><span>Previous: <a href="#CI02">CI02 · Integration strategies</a></span><span>Next: <a href="#CI04">CI04 · Reproducible builds</a></span></nav>
+</article><article id="CI04" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI04 / Week 7</p>
+<h1 tabindex="-1">Reproducible builds</h1><p class="outcome">Pin dependencies and compare outputs from two clean builds.</p></header>
+<p class="lede">Two builders read the same delivery file and both pass. Why do their archive digests still disagree?</p>
+<section><h2>Pin inputs and normalize what the builder emits</h2>
+<p>A build is reproducible within a defined scope when the same declared inputs produce byte-identical outputs. Source alone is an incomplete input: compiler and interpreter, architecture, package choices, locale, resolved base image, environment and clocks can all affect the result. A dependency <strong>pin</strong> identifies expected content or a specific resolution; a lock file records the selection, including transitive dependencies when the ecosystem supports it. A tag pointing to moving content is not a pin.</p>
+<p>An archive demonstrates the problem without an image registry. Its entry contains filename, modification time, mode and bytes. The lab stores <code>delivery.txt</code> unchanged in two ZIP archives and changes the entry date from 1980 to 2020. Both unzip to identical input; the header and central-directory timestamp differ, so the archive digest changes. Fix the timestamp, entry permissions, ordering and format, then compare independent outputs again. A match establishes reproducibility for those inputs and the tool implementation tested, not on every interpreter or platform.</p>
+<p>On real builds, pin base and package content, prevent undeclared network access, publish the toolchain version and use a clean workspace for each comparison. If two outputs differ, compare manifest and metadata before blaming code. A rebuild may verify a reproducibility claim but should not swap in new bytes for promotion. Preserve the original tested object. Likewise, byte equality proves identity, not security or product correctness; a poisoned input can be reproducible.</p>
+</section>
+<section id="CI04-lab"><h2>Experiment: compare clean archive builds</h2>
+<p>From the checkout root with Python, allow six minutes. Inspect the <a href="labs/fixtures/body.sha256">content lock</a> and predict the pair that matches. Run the experiment; it writes three independent output directories, removes them on exit, and never modifies the fixture.</p>
+<pre tabindex="0" aria-label="Build and compare ZIP archives"><code>python3 labs/experiments.py build</code></pre>
+<p>Expect <code>DIFFERENT with variable timestamps; IDENTICAL after pinning sha256:…</code>, where the digest names the normalized archive, not the input lock. The controlled failure is the unnormalized entry clock, repaired by explicitly pinning the date. Equal archive bytes in the unnormalized case would falsify that control; unequal repaired bytes require inspecting the metadata rather than ignoring a mismatch.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Hold the archive date constant but switch from Linux to a macOS builder. What must you still compare?</p>
+<details data-object="disclosure" data-source="CI04-answer"><summary>Worked answer</summary><p>Compare inputs and tool versions, file modes, order, line endings and archive encoder settings. A fixed date eliminates one variation; it does not show that platform metadata or compression output agree.</p></details>
+<ul><li>Record the fixed and varied input, the failed comparison and the repaired digest.</li><li>Explain why comparing the extracted payload alone is insufficient.</li></ul>
+<p>Next: apply the same distinction to a container filesystem and its runtime contract.</p>
+</section>
+
+<p><a href="#progress" data-record="CI04">Record CI04 evidence</a></p>
+<nav class="pager" aria-label="CI04 lesson navigation"><span>Previous: <a href="#CI03">CI03 · Continuous integration</a></span><span>Next: <a href="#CI05">CI05 · Container images</a></span></nav>
+</article><article id="CI05" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI05 / Week 7</p>
+<h1 tabindex="-1">Container images</h1><p class="outcome">Use a multi-stage build, inspect layers and run as a non-root user.</p></header>
+<p class="lede">Your build container can compile and validate the file. What should the runtime container inherit from it?</p>
+<section><h2>Separate the build filesystem from the execution contract</h2>
+<p>A container image describes filesystem changes and runtime defaults. An image layer is a packaged filesystem delta, not a running process. A container starts a process using that filesystem plus a runtime configuration and isolation policy; it shares the host kernel (or the Linux VM’s kernel on this Mac). A multi-stage build names two independent roots and copies only the artifacts needed by the final stage. Tools used in a check stage are not automatically part of the last stage. Deleting a secret in a later layer of the same stage is different: the earlier layer can still contain it. Never copy secrets into any layer.</p>
+<p>The <a href="examples/Dockerfile">Dockerfile</a> starts a check stage from a pinned Python image, copies the checker and valid fixture, and fails if the checker returns nonzero during <code>RUN</code>. The final stage starts again from the same base and copies two files from <code>check</code>. <code>USER 65532:65532</code> sets a non-root default and <code>ENTRYPOINT</code> runs Python directly; <code>CMD</code> supplies a default file path. At runtime we can replace just the file argument. The test also replaces the entrypoint with <code>id</code> to observe UID instead of trusting the Dockerfile.</p>
+<p>Non-root is useful but is neither network isolation nor a resource limit. The experiment separately sets no network, a read-only root, memory and PID ceilings and drops capabilities. It runs a one-shot validator, not a ten-minute scheduler. For more on process context see <a href="../linux/05-linux-processes.html#process-inheritance-versus-persistent-state">Linux: process inheritance</a> and <a href="../k8s-learn/modules/control-loop/linux-and-containers/index.html#image-launch">Kubernetes: from an image to a process</a>. The <a href="https://docs.docker.com/build/building/multi-stage/">Docker multi-stage guide</a> specifies what is copied.</p>
+</section>
+<section id="CI05-lab"><h2>Experiment: observe image layers, UID and exit code</h2>
+<p>From the checkout root, allow ten minutes. Requires Python, an owned local Docker engine (Unix socket), and the exact base already cached locally; the script refuses a remote engine and does not install or download a base. If unavailable, mark this experiment blocked and use the reader command to exercise only the file contract.</p>
+<pre tabindex="0" aria-label="Run isolated image integration"><code>python3 labs/integration.py docker
+python3 labs/reader.py labs/fixtures/good.txt</code></pre>
+<p>Predict: the default run reports a valid body, the bind-mounted duplicate exits 1, and the UID probe reports 65532. The integration prints <code>PASS Docker: UID 65532, N filesystem layers; duplicate rejected</code>; N depends on the already cached image. Its repair switches back to the good default file without building a second image. Root UID or a successful duplicate would falsify the premise. Containers use <code>--rm</code>, and the script removes only its tagged image; Docker may retain build cache and the pre-existing base.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>The build-time check succeeds, but a mounted file contains 102 twice. Should you disable the runtime check or rebuild?</p>
+<details data-object="disclosure" data-source="CI05-answer"><summary>Worked answer</summary><p>Neither fixes the source of that input. Keep the checker and identify why the mount contained bad data. Build success validated a packaged fixture, not the later mount.</p></details>
+<ul><li>Record UID, layer count and negative exit status (or explicitly mark Docker blocked).</li><li>Point to the stage boundary and distinguish image defaults from runtime controls.</li></ul>
+<p>Next: distinguish an immutable image reference from the tags and retention rules around it.</p>
+</section>
+
+<p><a href="#progress" data-record="CI05">Record CI05 evidence</a></p>
+<nav class="pager" aria-label="CI05 lesson navigation"><span>Previous: <a href="#CI04">CI04 · Reproducible builds</a></span><span>Next: <a href="#CI06">CI06 · Artifact identity</a></span></nav>
+</article><article id="CI06" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI06 / Week 7</p>
+<h1 tabindex="-1">Artifact identity</h1><p class="outcome">Record immutable digests, build provenance, registry retention and rollback availability.</p></header>
+<p class="lede">The release record contains an image digest, but the registry no longer serves it. Can you still roll back?</p>
+<section><h2>Identity, availability and origin are separate questions</h2>
+<p>A <strong>digest</strong> identifies exact bytes using a content hash. An OCI registry tag like <code>delivery:stable</code> is a movable lookup name. A digest-pinned image reference names a manifest or a multi-platform index. A platform manifest points to a configuration and layer descriptors; the index can select different manifests by OS and architecture. A local Docker image ID commonly identifies image configuration, not the registry manifest. Record the published reference and the selected platform when you need to prove that staging and the target actually execute equivalent content.</p>
+<p><strong>Build provenance</strong> describes who built the object and from what materials. Recording source and builder is not the same as trusting the statement; authenticity and policy follow in CI16. The local experiment stores a JSON artifact in a dictionary addressed by the SHA-256 of the bytes. This is a transparent model, not an OCI registry: it lacks OCI descriptors, network auth and garbage collection, and the digest is not a pullable Kubernetes image.</p>
+<p>Suppose a registry holds old digest D0 and new digest D1. DEV repoints its mutable tag to D1, but production is still pinned to D0. A policy that garbage-collects untagged manifests may make D0 unavailable even though the Git tag and manifest are intact. Before declaring rollback available, check that your target identity can still pull D0 and all its dependencies, with retention covering the rollback horizon. Deleting D0 makes a lookup fail; substituting a different payload under the same key should be detected by recomputing the digest. Merely preserving a tag supplies neither guarantee by itself.</p>
+<p>Reference: the <a href="https://github.com/opencontainers/image-spec/blob/main/manifest.md">OCI image manifest</a> and <a href="https://docs.docker.com/build/building/multi-stage/">Docker build stages</a>.</p>
+</section>
+<section id="CI06-lab"><h2>Experiment: break and restore rollback availability</h2>
+<p>From the checkout root with Python and Git, allow six minutes. Predict whether a cached metadata record can still pull an object after its bytes are removed. Run the fixture registry experiment.</p>
+<pre tabindex="0" aria-label="Test digest lookup and retention"><code>python3 labs/experiments.py identity</code></pre>
+<p>Expect two <code>REJECT artifact missing or changed</code> lines (absent object, then changed bytes) and <code>PASS retained digest resolves to baseline source</code> after restoring the exact bytes. A rejected valid retained object or an accepted changed byte would falsify the verifier. No actual registry, credentials, or deletion of unrelated files is involved. The temporary workspace and in-memory registry are discarded.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Both environments declare the same index digest. One runs arm64 and the other runs amd64. What can you claim?</p>
+<details data-object="disclosure" data-source="CI06-answer"><summary>Worked answer</summary><p>You promoted the same immutable index. You have not shown that the same platform manifest ran or that both variants were tested. Test the production platform and record its manifest digest in the receipt.</p></details>
+<ul><li>Record the restored source and explain missing content versus invalid content.</li><li>Write a retention invariant that covers the previous image, its dependencies and the associated configuration.</li></ul>
+<p>Next: put these checks and receipts into jobs without giving untrusted code promotion privileges.</p>
+</section>
+
+<p><a href="#progress" data-record="CI06">Record CI06 evidence</a></p>
+<nav class="pager" aria-label="CI06 lesson navigation"><span>Previous: <a href="#CI05">CI05 · Container images</a></span><span>Next: <a href="#CI07">CI07 · GitHub Actions</a></span></nav>
+</article><article id="CI07" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI07 / Week 7</p>
+<h1 tabindex="-1">GitHub Actions</h1><p class="outcome">Build a workflow with jobs, runners, permissions, artifacts and environment approval.</p></header>
+<p class="lede">The runner that tested a pull request has enough permissions to change deployment state. What did your pipeline just trust?</p>
+<section><h2>Separate job isolation from approval</h2>
+<p>GitHub Actions expresses automation as workflows triggered by events. A job runs on a selected <strong>runner</strong>, an execution machine. Job steps share that job’s workspace but downstream jobs should assume a fresh runner. Use an explicit <strong>artifact</strong> for evidence handed between jobs, rather than hoping a file or cache survives. <code>needs</code> controls ordering and default failure propagation; job conditions select the events for which each job is relevant.</p>
+<p>Trace <a href="examples/github-actions.yml">the inert workflow</a>. On an ordinary pull request, <code>checks</code> runs with read-only repository access, not a deployment credential. On main push it can unblock <code>evidence</code>, then DEV reads the resulting same-run receipt. A manually dispatched run on main can instead reach the job that names the <code>prod-sim</code> environment. The workflow validates the shape of the review SHA and deliberately prints HOLD; an arbitrary string or valid-looking SHA does not fetch or prove a reviewed Release PR. In a hosted setup the configured environment, not the YAML string, supplies reviewer policy, branch rules and access to environment credentials.</p>
+<p>There are two distinct holds. Suppose checks passed for candidate X but the Release PR approval referred to candidate W. The digest/review job must hold even if an operator approves the environment. Conversely, even a perfectly matched immutable candidate must wait for an environment decision. Avoid triggering privileged jobs against untrusted PR code, especially checking out an untrusted head in a workflow with trusted credentials. Restrict runner pools, make <code>permissions</code> explicit, disable persisted checkout credentials where not needed, pin audited action SHAs in a real repo, and protect the workflow definition itself.</p>
+<p>See official <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax">GitHub Actions workflow syntax</a>. The specimen stays outside <code>.github/workflows</code>; copying it to a live repository is not part of this exercise.</p>
+</section>
+<section id="CI07-lab"><h2>Experiment: trace runner and receipt handoff</h2>
+<p>From the checkout root with Python, allow eight minutes. Read the four job names in the example. Predict which jobs are considered on a failed main push, successful PR, and successful main dispatch without a matching review. Then run the local branch policy checks.</p>
+<pre tabindex="0" aria-label="Run GitHub decision model"><code>python3 labs/experiments.py ci</code></pre>
+<p>Expect PR deploy to be skipped, failed main to skip evidence and deployment, and repaired main to enter DEV. The program's reviewed-release branch exercises the <em>intended</em> policy; the hosted specimen remains HOLD even with a syntactically valid review SHA. An unreviewed release marked RUN would falsify the model. To repair such a decision, require both upstream success and a review bound to the candidate, not a broader event trigger. No hosted run or checkout is performed; scratch output is cleaned at exit.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>An engineer changes a cache key to include the branch, then uses a cached “latest” package for promotion. Why is the job graph still wrong?</p>
+<details data-object="disclosure" data-source="CI07-answer"><summary>Worked answer</summary><p>The key partitions storage but does not bind bytes to the producer. Transfer an explicit same-run artifact, verify its digest against the reviewed manifest and treat a cache hit as an optimization only.</p></details>
+<ul><li>Record the trigger/needs/artifact chain and show which job has an environment boundary.</li><li>Distinguish approval configuration verified in a real repository from the simulated branch decision.</li></ul>
+<p>Further study: translate this graph into GitLab. Intensive path: continue to <a href="#CI09">CI09 quality gates</a>.</p>
+</section>
+
+<p><a href="#progress" data-record="CI07">Record CI07 evidence</a></p>
+<nav class="pager" aria-label="CI07 lesson navigation"><span>Previous: <a href="#CI06">CI06 · Artifact identity</a></span><span>Next: <a href="#CI08">CI08 · GitLab CI/CD</a></span></nav>
+</article><article id="CI08" tabindex="-1" data-week="+">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI08 / Further study</p>
+<h1 tabindex="-1">GitLab CI/CD</h1><p class="outcome">Translate the workflow into stages, rules, protected environments and runner policies.</p></header>
+<p class="lede">The GitHub promotion job waited for evidence and a reviewer. Is a GitLab <code>when: manual</code> line an equivalent security boundary?</p>
+<section><h2>Translate the intent, not just keywords</h2>
+<p>GitLab <code>workflow: rules</code> accepts or rejects the pipeline as a whole. Individual job <code>rules</code> choose whether a job exists in that pipeline, with the first matching rule applied. Stages give default ordering; <code>needs</code> specifies a dependency graph and can allow a job to start before unrelated prior-stage jobs finish. With <code>needs</code>, explicitly select the artifact-producing job and artifact transfer. A dependency on a job excluded by its rules can invalidate the pipeline; optional needs are not a safe default for mandatory release evidence.</p>
+<div class="scroll table-scroll obj-table" tabindex="0" role="region" aria-label="GitHub and GitLab workflow translation" data-object="comparison" data-source="CI08-translation"><table>
+<caption>Translate delivery responsibilities</caption>
+<thead><tr><th scope="col">Responsibility</th><th scope="col">GitHub</th><th scope="col">GitLab</th></tr></thead>
+<tbody><tr><th scope="row">Event selection</th><td><code>on</code> plus job condition</td><td><code>workflow: rules</code> plus job rules</td></tr>
+<tr><th scope="row">Evidence transfer</th><td>Explicit upload/download in dependent jobs</td><td>Artifact paths; <code>needs: artifacts: true</code></td></tr>
+<tr><th scope="row">Deployment authorization</th><td>Environment settings and protected ref</td><td>Protected environment plus deployment approval and protected runner policy</td></tr>
+<tr><th scope="row">Manual decision</th><td>Dispatch or environment reviewer</td><td>Manual job; independent deployment approval when configured</td></tr></tbody></table></div>
+<p>In <a href="examples/gitlab-ci.yml">the inert example</a>, a merge-request pipeline has checks but no evidence producer or deployment. A default-branch push has checks, evidence and DEV. A web pipeline on a protected default branch has checks, evidence and a blocking manual prod-sim job. That job uses a protected runner tag as a routing request; runner protection itself is a server setting. A manual click is not equivalent to restricted deployment access. Configure protected environments and an independent reviewer where supported by your GitLab tier; consult <a href="https://docs.gitlab.com/ci/environments/deployment_approvals/">deployment approvals</a> and <a href="https://docs.gitlab.com/ci/yaml/">YAML syntax</a>. The specimen consumes and labels simulated evidence only.</p>
+</section>
+<section id="CI08-lab"><h2>Experiment: prove mandatory evidence survives translation</h2>
+<p>From the checkout root with Python, allow eight minutes. Trace <code>workflow</code>, job rules and <code>needs</code> for merge request, failed default-branch push, and protected web pipeline. As a controlled thought failure, remove evidence from the web rule while leaving the deployment dependency: the producer is missing. Restore the producer on all deployment paths. Check the intended decisions with the local event model.</p>
+<pre tabindex="0" aria-label="Run the translated pipeline decision model"><code>python3 labs/experiments.py ci</code></pre>
+<p>Expect downstream SKIP after failure and DEV RUN after repair. A graph with an enabled deployment and no required evidence producer falsifies the translation even if GitLab could parse the YAML; the exercise does not run GitLab’s instance-dependent CI Lint or verify real tier features. No runner or environment is created, and the local scratch directory is removed.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>How would you handle an artifact that expires while the production job waits for review?</p>
+<details data-object="disclosure" data-source="CI08-answer"><summary>Worked answer</summary><p>Hold. Recover the exact immutable object and its trusted receipt from authorized retention, or stage anew and obtain a matching review. Never switch to latest artifacts from another run without verifying the subject.</p></details>
+<ul><li>Record the event table; mark any required server settings as not exercised.</li><li>Show why making the evidence dependency optional would violate the release contract.</li></ul>
+<p>Next: decide what the checks actually establish.</p>
+</section>
+
+<p><a href="#progress" data-record="CI08">Record CI08 evidence</a></p>
+<nav class="pager" aria-label="CI08 lesson navigation"><span>Previous: <a href="#CI07">CI07 · GitHub Actions</a></span><span>Next: <a href="#CI09">CI09 · Quality gates</a></span></nav>
+</article><article id="CI09" tabindex="-1" data-week="7">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI09 / Week 7</p>
+<h1 tabindex="-1">Quality gates</h1><p class="outcome">Exercise C fixtures, Python tests, Helm rendering and Terraform validation. Block a bad candidate.</p></header>
+<p class="lede">A worker exits zero and a YAML file parses. Why might both still be unsafe to promote?</p>
+<section><h2>Layer independent checks, then test the checks</h2>
+<p>A quality gate is a decision backed by evidence collected at specific boundaries. The reader expects exactly 101, 102 and 103, one per line in any order. It rejects duplicates, missing values, empty lines, CR, NUL and extra bytes; a single final LF is optional. The C checker tracks one bit per valid ID and stops at an invalid row. For 101, 102, 102 it transitions from bits 000 to 001 to 011, then detects that bit 010 is already set; 103 never arrives. The independent Python checker tests cardinality and set equality. Counting three lines would accept this defect.</p>
+<p>Even two independent validators can agree on a wrong contract. Compare the accepted and rejected inputs to the contract itself. Then add checks at other boundaries: Helm renders exact resource values but does not test a running rollout; Terraform validates configuration but does not prove a safe infrastructure plan. None of these establishes freshness. Independently observe source, scheduled interval, visible time and contents. At 09:10 exactly, a delivery for 09:00 fails its deadline even if bytes are correct.</p>
+<p>See <a href="../C-lern/lessons/29-file-records.html#record-trace">C course: trace seen IDs and errors</a> for a richer file parsing exercise; the local <a href="labs/records.c">C checker</a> and <a href="labs/reader.py">reader</a> are independent of that checkout. The two tools deliberately share the small contract, not the same implementation.</p>
+</section>
+<section id="CI09-lab"><h2>Experiment: block bad content at more than one boundary</h2>
+<p>From the checkout root, allow ten minutes. Python, Git and a C17 compiler are required; Helm and Terraform integrations are separately opt-in. Predict the result for reordered records, duplicate 102 and a NUL after a valid-looking line.</p>
+<pre tabindex="0" aria-label="Run quality gate fixtures and offline integrations"><code>python3 labs/experiments.py quality
+python3 labs/release.py
+python3 labs/integration.py helm
+python3 labs/integration.py terraform</code></pre>
+<p>Expect <code>good PASS</code>, <code>duplicate REJECT</code>, <code>reordered PASS</code> and <code>nul REJECT</code>. The release run also rejects a staged configuration producing a duplicate. Helm rejects tag-shaped input, then renders the digest; Terraform rejects a six-day retention setting, then saves a 30-day plan. Repair by correcting data and inputs, not relabeling a failure as success. A duplicate accepted by either checker or a failed receipt that promotes would falsify the gate. Temp files are removed; the optional commands contact neither Kubernetes nor an infrastructure provider.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>A worker serves valid bytes for yesterday’s interval. Which check fails, and what result should the branch check use?</p>
+<details data-object="disclosure" data-source="CI09-answer"><summary>Worked answer</summary><p>The independent reader rejects the scheduled key before considering the body. A branch can retain its body-test success, but staging evidence must fail and block promotion. Preserve both results so the operator knows where to investigate.</p></details>
+<ul><li>Record fixture exits and separate lint, render, plan and staging evidence.</li><li>Explain why approving the labels alone could not make the bad configuration eligible.</li></ul>
+<p>Next: attach different consumers and permissions to DEV, staging and production.</p>
+</section>
+
+<p><a href="#progress" data-record="CI09">Record CI09 evidence</a></p>
+<nav class="pager" aria-label="CI09 lesson navigation"><span>Previous: <a href="#CI08">CI08 · GitLab CI/CD</a></span><span>Next: <a href="#CI10">CI10 · Environment promotion</a></span></nav>
+</article><article id="CI10" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI10 / Week 8</p>
+<h1 tabindex="-1">Environment promotion</h1><p class="outcome">Deploy main automatically to DEV and promote reviewed artifacts to prod-sim.</p></header>
+<p class="lede">DEV is meant to keep moving. How do you make production wait without letting DEV and prod rebuild different artifacts?</p>
+<section><h2>Promote a reference; do not rebuild between environments</h2>
+<p>DEV is the rapid integration environment. After successful integration on main it automatically receives that revision’s tested build; seeing the preview there is desirable. Staging is where the <em>selective candidate</em> runs with the candidate configuration and a reader independent of the writer. Prod-sim consumes a reference to that same tested object once evidence and review permit it. A namespace scopes Kubernetes objects and can help attach policy, but names alone are not a security boundary; use scoped credentials, network policy, admission and separation appropriate to the threat.</p>
+<p>Example: main has the approved sorter A and unapproved preview U, so DEV sees A+U. Stage sees B+A, digest D. A valid receipt binds D and cfg-2 to a correct reader result. Promotion copies that pair into prod-sim state; it does not execute the build recipe again. If DEV advances to E during staging, keep D. Replacing the stage receipt with a successful receipt for E can produce a convincing green screen attached to the wrong artifact. A separately checked environment receipt is the bridge between review and deployment.</p>
+<p>In a real delivery system, let CI publish immutable artifacts and evidence, then let a scoped promotion service update desired state or an environment API. Require serialization or a compare-and-set against the last released state: two approvals based on B cannot both overwrite it independently. Do not let the main build wield production write credentials. Give each actual environment its own configuration and attest the resolved settings used to judge a candidate.</p>
+</section>
+<section id="CI10-lab"><h2>Experiment: watch main and the candidate diverge</h2>
+<p>From the checkout root with Python and Git, allow eight minutes. Predict whether a DEV success can replace missing staging evidence. Create a new evidence file in a scratch directory, using the release lab.</p>
+<pre tabindex="0" aria-label="Compare DEV, stage and prod-sim identities"><code>scratch=$(mktemp -d) &amp;&amp;
+python3 labs/release.py --evidence "$scratch/release.json" &amp;&amp;
+cat "$scratch/release.json"</code></pre>
+<p>Expect a missing-stage rejection, followed by equal <code>stage.digest</code> and <code>prod_sim_digest_before_rollback</code>, distinct from <code>dev_digest</code>. The source tree lists candidate files without <code>extra.txt</code>. The repair adds a staging receipt for the actual reviewed digest and config. Different stage and prod-sim digests, promotion with no receipt, or a build counted during promotion would falsify the model. Keep the JSON if you want evidence; otherwise remove only the lab-created file and directory:</p>
+<pre tabindex="0" aria-label="Clean up promotion evidence"><code>rm -f "${scratch:?}/release.json"
+rmdir "${scratch:?}"</code></pre>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Two operators approve different manifests while prod is at B. Operator 1 deploys first. What should operator 2’s gate do?</p>
+<details data-object="disclosure" data-source="CI10-answer"><summary>Worked answer</summary><p>Stop on stale baseline. Rematerialize and re-evaluate the intended change against the new live baseline; a tested release based on B does not settle what would be lost by overwriting operator 1’s change.</p></details>
+<ul><li>Record DEV, stage and prod-sim digests plus the configuration paired with staging.</li><li>Identify what was simulated rather than actually deployed.</li></ul>
+<p>Next: make those review inputs durable enough for another engineer to audit.</p>
+</section>
+
+<p><a href="#progress" data-record="CI10">Record CI10 evidence</a></p>
+<nav class="pager" aria-label="CI10 lesson navigation"><span>Previous: <a href="#CI09">CI09 · Quality gates</a></span><span>Next: <a href="#CI11">CI11 · Release manifest and versioning</a></span></nav>
+</article><article id="CI11" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI11 / Week 8</p>
+<h1 tabindex="-1">Release manifest and versioning</h1><p class="outcome">Record eligible PRs, dependencies, source revisions, tested digest, configuration and release tag.</p></header>
+<p class="lede">A Release PR claims candidate X contains only A. What if someone tagged main and filled in a plausible manifest by hand?</p>
+<section><h2>Review the specification of a release, not its labels</h2>
+<p>A release manifest binds independent identifiers: the previous approved revision, ordered list of selected PR IDs and source commits, required groups, the reconstructed candidate source, tested digest, configuration revision and intended tag. A <strong>Release PR</strong> proposes that immutable specification for review. If the candidate or resolved configuration changes, Git hosting should dismiss stale approval or the promoter should reject the review binding. Version strings communicate change intent; <code>v1.1.0</code> does not prove what ran. Only tag the exact candidate after its gate accepts, and avoid rewriting a tag to repair a release.</p>
+<p>For B plus A and group D/F, replay A then D then F on B. Compare the candidate tree and ancestry to the expected reconstruction; compare artifact bytes and source binding, and retrieve the staging receipt for that specific configuration. Setting an eligibility label on U would make it selectable for another review, not implicitly selected now. Even if someone ignores the naming conventions and marks main as a “release,” the gate rejects its tree, not the spelling of the name. An annotated tag resolves to the actual candidate commit, which can differ from main and from the original PR commit IDs.</p>
+<p>In production check PR metadata against the hosting system and staging receipts against a trusted producer. The local gate gets a separate immutable reviewed object and synthetic metadata; it cannot authenticate an actual human approval. Evidence and authorization are separate: trust in the configured reviewer does not waive verification of the tree, byte identity or reader verdict. Persist enough evidence to reproduce the selection even after short-lived CI artifacts expire.</p>
+</section>
+<section id="CI11-lab"><h2>Experiment: reject a plausible but wrong candidate</h2>
+<p>From the checkout root, allow eight minutes with Python and Git. Predict the different errors for changing the manifest after review, using main as the source while retaining the selection, and omitting staging. Run the fixture.</p>
+<pre tabindex="0" aria-label="Validate release manifest controls"><code>python3 labs/release.py</code></pre>
+<p>Expect <code>REJECT manifest differs from reviewed bytes</code>, <code>REJECT candidate tree differs</code> and <code>REJECT staging receipt absent or failed</code>. Repair by restoring the reviewed manifest and obtaining staging evidence for its exact source, digest and config. The good case tags that source, rather than trusting a tag on main. Seeing a release tag after HOLD or seeing one resolve to the unrelated tip would falsify the assertion in the program. No refs outside the disposable Git repo are modified; it is cleaned on exit.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>A new candidate has an identical tree but a different commit history and a different artifact subject. Is the old review automatically reusable?</p>
+<details data-object="disclosure" data-source="CI11-answer"><summary>Worked answer</summary><p>No. Tree equality answers the file selection question, but the review also binds exact source and digest. Reuse explicitly verified evidence only if policy allows it for that subject; this lab requires a new review/staging pair.</p></details>
+<ul><li>Record the reviewed selection, its baseline, tested digest/config and exact peeled tag target.</li><li>Write one rule that would catch a convention violation even if labels and branch names looked right.</li></ul>
+<p>Next: decide whether there is enough exposure evidence to ship the candidate at all.</p>
+</section>
+
+<p><a href="#progress" data-record="CI11">Record CI11 evidence</a></p>
+<nav class="pager" aria-label="CI11 lesson navigation"><span>Previous: <a href="#CI10">CI10 · Environment promotion</a></span><span>Next: <a href="#CI12">CI12 · Deployment patterns</a></span></nav>
+</article><article id="CI12" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI12 / Week 8</p>
+<h1 tabindex="-1">Deployment patterns</h1><p class="outcome">Compare rolling, blue-green and canary exposure, sample sufficiency and rollback triggers.</p></header>
+<p class="lede">The canary emitted no errors in ten minutes. If no eligible delivery reached it, what have you learned?</p>
+<section><h2>Change exposure on purpose and measure the denominator</h2>
+<p>A rolling update replaces replicas in batches while maintaining availability. Old and new code can run together, so either may see a given delivery; the technique does not by itself split traffic by a known percentage. Blue-green keeps two complete versions and switches a route or scheduler destination. It supports a quick switch back while the old environment still works, but doubles some resources and cannot reverse changes to shared data. A canary exposes a limited, attributable subset to the new version before increasing exposure. For a scheduled service, send distinct source-interval opportunities to the candidate or use isolated shadow outputs; never let both versions publish conflicting answers for one key.</p>
+<div class="scroll table-scroll obj-table" tabindex="0" role="region" aria-label="Deployment pattern comparison" data-object="comparison" data-source="CI12-patterns"><table>
+<caption>Exposure and recovery in a shared data path</caption>
+<thead><tr><th scope="col">Pattern</th><th scope="col">What changes</th><th scope="col">First recovery lever</th><th scope="col">Main caveat</th></tr></thead>
+<tbody><tr><th scope="row">Rolling</th><td>Replica set membership</td><td>Restore target template</td><td>Old and new writers coexist</td></tr>
+<tr><th scope="row">Blue-green</th><td>Route to full parallel environment</td><td>Switch the route back</td><td>Shared writes survive the switch</td></tr>
+<tr><th scope="row">Canary</th><td>Eligibility for a small cohort</td><td>Stop expansion or remove cohort</td><td>Small or biased samples hide faults</td></tr></tbody></table></div>
+<p>One opportunity is (source, scheduled UTC interval), regardless of how many attempt IDs the worker assigns. A good result becomes independently visible, with the right key and exact body, strictly before the next interval. In the example, 09:00 observed at 09:01 passes; 09:10 observed at 09:20 fails even with valid bytes; three retries for 09:00 are still one opportunity. Hold on zero or fewer than three distinct good opportunities here, abort on any bad observation, and pass only with three good opportunities. That floor is a smoke-test policy, not statistical proof: at a 1% per-opportunity failure probability (assuming independent opportunities), three passes are still about 97% likely. Segment samples by meaningful failure domains and set a max dwell time so HOLD cannot last forever.</p>
+<p>For one source in 30 days, there are 4,320 ten-minute intervals, not the count of requests that happened to report. A 99.5% objective permits at most <code>floor(4320 × 0.005) = 21</code> misses: 21 leaves 4,299 successes (about 99.514%); 22 leaves 4,298 (about 99.491%). An absent delivery belongs in the denominator. “No observations” is neither perfect scoring nor permission to promote. For rolling behavior and deadline status see <a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Kubernetes Deployments</a>.</p>
+</section>
+<section id="CI12-lab"><h2>Experiment: make HOLD distinct from ABORT</h2>
+<p>From the checkout root with Python, allow seven minutes. Predict outcomes for zero samples, three retries of the same interval, three correct intervals, and arrival at the exact deadline. Run:</p>
+<pre tabindex="0" aria-label="Test canary opportunity counting"><code>python3 labs/experiments.py rollout</code></pre>
+<p>Expect <code>HOLD zero / three retries; PASS three keys; ABORT at deadline; 21 allowed, 22 breach</code>. The experiment repairs lack of evidence by supplying distinct on-time keys rather than counting retries. If late equality passes or valid but stale bytes are credited to a newer interval, the reader is not measuring the objective. The program uses synthetic time and removes its scratch directory at exit.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>At 10% exposure the candidate had two correct deliveries and the baseline had forty. Can you count forty-two for the three-opportunity floor?</p>
+<details data-object="disclosure" data-source="CI12-answer"><summary>Worked answer</summary><p>No. Scope evidence to the candidate and cohort. Baseline deliveries help distinguish a shared dependency outage but do not supply candidate exposure; remain on HOLD unless policy requires abort.</p></details>
+<ul><li>Record the opportunity key, observed time, body result and decision; identify the one that crosses the strict deadline.</li><li>Write the production abort and measurement policies independently of replica health.</li></ul>
+<p>Next: examine the resource template that the rollout controller will actually read.</p>
+</section>
+
+<p><a href="#progress" data-record="CI12">Record CI12 evidence</a></p>
+<nav class="pager" aria-label="CI12 lesson navigation"><span>Previous: <a href="#CI11">CI11 · Release manifest and versioning</a></span><span>Next: <a href="#CI13">CI13 · Helm delivery</a></span></nav>
+</article><article id="CI13" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI13 / Week 8</p>
+<h1 tabindex="-1">Helm delivery</h1><p class="outcome">Review resolved values, rendered resources, rollout status and rollback history.</p></header>
+<p class="lede">The Release PR changes one Helm value. How can you tell what Kubernetes will actually see?</p>
+<section><h2>Resolve values, review rendered resources, then observe runtime</h2>
+<p>A Helm <strong>chart</strong> is a versioned collection of templates and default values. Rendering substitutes values and built-in release context into Kubernetes object definitions. An override file changes values by key; higher-precedence inputs such as later override files or command-line settings can change what rendered even when the chart version stays the same. Review the chart revision, exact inputs and resulting resources together. The renderer in this lab does not contact a cluster; it cannot determine admission, live lookup results or runtime health.</p>
+<p>The <a href="examples/chart/templates/deployment.yaml">template</a> pairs <code>image.repository@sha256:…</code> with a configuration revision annotation and environment value in the Pod template. With defaults the pair is 111… + cfg-1; the override produces 222… + cfg-2. Both fields change under <code>spec.template</code>, so deploying the replacement would create a new Pod template for the controller to reconcile. These digests are dummy values under an invalid registry and the rendered object is for inspection, not a runnable server.</p>
+<p>For a real Helm-managed rollout, review <code>helm get values --all</code> and <code>helm get manifest</code>, then inspect controller events and <code>kubectl rollout status deployment/delivery --timeout=120s</code> with an explicit owned context and namespace. Helm history retains release revisions; <code>helm rollback delivery REVISION</code> applies a prior release as a new revision. Check the exact old revision and configuration, not just “previous,” if other operations intervened. A rollout stalled on readiness or image pull does not automatically revert merely because the progress deadline elapsed. After restoring resources, confirm the reader sees new good windows. External state outside the chart is not restored by Helm.</p>
+<p>Official references: <a href="https://helm.sh/docs/helm/helm_template/">template rendering</a>, <a href="https://helm.sh/docs/helm/helm_rollback/">rollback semantics</a> and <a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Deployment rollout status</a>.</p>
+</section>
+<section id="CI13-lab"><h2>Experiment: inspect the resolved image/config pair</h2>
+<p>From the checkout root with Python and Helm 3/4, allow eight minutes; observed tooling was Helm 4.1.1. Predict whether giving <code>latest</code> to <code>image.digest</code> renders at all.</p>
+<pre tabindex="0" aria-label="Render and inspect the inert Helm chart"><code>python3 labs/integration.py helm
+helm template delivery examples/chart -n prod-sim -f examples/chart/candidate.yaml</code></pre>
+<p>The harness lints the chart, checks both rendered values, requires the invalid tag to exit 1, and removes the override to restore byte-identical output. It prints <code>PASS Helm lint, reject tag, diff candidate and render exact prior pair</code>. A successful render with <code>latest</code> or restoring cfg-1 while retaining 222… would falsify the check. No release revision is installed; temporary files are removed. Track this as local rendering, not verified rollout or history.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>The chart rollbacks look identical, but a ConfigMap referenced by name was edited elsewhere. Why might the reader still fail?</p>
+<details data-object="disclosure" data-source="CI13-answer"><summary>Worked answer</summary><p>The manifest pins the reference, not necessarily the referenced contents. Version external configuration or bind its content identity, then check what the running Pods actually read and verify delivery.</p></details>
+<ul><li>Capture the two resolved pairs and the failure message for an invalid digest.</li><li>State which extra evidence you would collect from a live owned rollout and where the stage reader fits.</li></ul>
+<p>Next: decide which controller owns the declared pair once it leaves the renderer.</p>
+</section>
+
+<p><a href="#progress" data-record="CI13">Record CI13 evidence</a></p>
+<nav class="pager" aria-label="CI13 lesson navigation"><span>Previous: <a href="#CI12">CI12 · Deployment patterns</a></span><span>Next: <a href="#CI14">CI14 · GitOps and Argo CD</a></span></nav>
+</article><article id="CI14" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI14 / Week 8</p>
+<h1 tabindex="-1">GitOps and Argo CD</h1><p class="outcome">Reconcile desired state, detect drift and rehearse reverting the declared version.</p></header>
+<p class="lede">An on-call engineer rolls back a Deployment by hand. Why does it return to the broken digest five minutes later?</p>
+<section><h2>Observe a reconciliation loop, then change its input</h2>
+<p>In GitOps, a versioned Git source declares desired state. A controller renders it, compares desired resources to observed cluster resources, and can apply differences according to policy. <strong>Drift</strong> is a mismatch, not proof of user-visible harm. <strong>Synced</strong> is agreement about declared resources, not reader success. Argo CD can use Helm to render resources without Helm being the actor that manages release history; Argo owns the sync and status. Avoid independent Helm or Terraform actors writing Argo-managed fields.</p>
+<figure data-object="topology" data-source="CI14-reconcile">
+<strong class="eyebrow">Who owns the rollback?</strong>
+<div class="scroll" role="region" tabindex="0" aria-label="GitOps controller feedback and separate reader">
+<svg class="obj-svg" viewBox="0 0 650 237" role="img" aria-labelledby="argo-title argo-desc">
+<title id="argo-title">GitOps feedback and independent observation</title><desc id="argo-desc">Git supplies desired image and configuration to Argo. Argo applies to the live workload and observes it in a loop. The workload delivers to a separate reader. Reverting Git changes what Argo applies; a live-only edit does not change Git.</desc>
+<defs><marker id="argo-arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<g class="nodes"><rect x="15" y="35" width="147" height="49"/><rect x="249" y="35" width="151" height="49"/><rect x="493" y="35" width="145" height="49"/><rect x="493" y="171" width="145" height="49"/></g>
+<g class="edges" marker-end="url(#argo-arrow)"><path d="M162 59 H249"/><path d="M400 59 H493"/><path d="M510 84 V116 H329 V84"/><path d="M566 84 V171"/></g>
+<g text-anchor="middle"><text x="88" y="64">Git declaration</text><text x="324" y="64">Argo CD</text><text x="566" y="64">Live workload</text><text x="566" y="200">Reader</text><text x="205" y="47">renders</text><text x="446" y="47">applies</text><text x="421" y="140">observes state</text><text x="602" y="131">delivers</text></g>
+</svg></div><figcaption>Change the source of truth to make rollback persist. Observe delivery independently of resource agreement.</figcaption></figure>
+<p>Initial desired pair D0/cfg-1 is synced. An out-of-band edit changes live to D1/cfg-bad and produces drift; self-heal can restore the declaration. Now suppose Git itself declares a bad pair D1/cfg-2. A direct edit to D0 may be reverted by that same self-heal loop. Revert the declarative change, let the controller compare and apply D0/cfg-1, inspect rollout events, then check fresh reader windows. Pruning is a separate policy: removing a resource from Git need not delete it unless deletion is enabled and allowed. The inert <a href="examples/argo-application.yaml">Application</a> marks self-heal enabled and pruning disabled.</p>
+<p>See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/">Argo CD automated sync and rollback limits</a>. This course makes no Argo server calls.</p>
+</section>
+<section id="CI14-lab"><h2>Experiment: reconcile drift and a declaration revert</h2>
+<p>From the checkout root with Python and Git, allow eight minutes. Predict what will win after a live-only change and after a declared-state revert.</p>
+<pre tabindex="0" aria-label="Run GitOps reconciliation model"><code>python3 labs/experiments.py gitops</code></pre>
+<p>Expect <code>OUT OF SYNC: live image and config differ</code> then <code>SYNCED: reverted desired state restored both fields; reader GOOD</code>. The negative control introduces mismatched live state; the repair reconciles it, then commits a new declaration in a second disposable repository and runs Git revert. The live reconciliation is modeled. If either field remains new when Git has reverted, or the reader still fails after agreement, the procedure is incomplete. The dictionary and disposable Git repo are cleaned; this verifies the control-loop model, not Argo reconciliation latency.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Resources are Synced but the registry deleted the pinned manifest. What should you inspect?</p>
+<details data-object="disclosure" data-source="CI14-answer"><summary>Worked answer</summary><p>Inspect health/events and verify that the target identity can fetch the pinned artifact. Repair retention or choose an independently validated retained pair. A desired-state equality indicator cannot test registry availability or user data.</p></details>
+<ul><li>Record the declared and observed pair before and after revert, and the independent reader result.</li><li>Name one field owner and explain why bypassing it creates recurring drift.</li></ul>
+<p>Next: separate app ownership from infrastructure decisions with longer-lived consequences.</p>
+</section>
+
+<p><a href="#progress" data-record="CI14">Record CI14 evidence</a></p>
+<nav class="pager" aria-label="CI14 lesson navigation"><span>Previous: <a href="#CI13">CI13 · Helm delivery</a></span><span>Next: <a href="#CI15">CI15 · Infrastructure delivery</a></span></nav>
+</article><article id="CI15" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI15 / Week 8</p>
+<h1 tabindex="-1">Infrastructure delivery</h1><p class="outcome">Separate infrastructure planning and approval from application promotion.</p></header>
+<p class="lede">The release needs retained artifacts. Should the same production job change the registry retention policy and move the application?</p>
+<section><h2>Review a specific infrastructure plan under a different identity</h2>
+<p>Terraform compares desired configuration, state and provider observations to propose changes. <strong>State</strong> maps configured resources to managed objects and records attributes. <strong>Plan</strong> describes intended actions; <strong>apply</strong> executes changes. Validation checks language and provider schema, not the consequences of changing real infrastructure. Keep plan, approval and apply tied to a versioned configuration, pinned provider selections, target workspace and reviewed plan file. A new plan after an approval is new evidence, not a way to refresh an already-approved action silently.</p>
+<p>Suppose you rely on 30 days of rollback retention and a plan proposes six days. The application may not need a source change, but the shortened policy could remove all copies of D0 before a delayed incident. In the lab, the variable validation rejects six and accepts 30; a fresh <code>terraform_data</code> resource then appears as a single create operation with <code>retention_days = 30</code>. It uses Terraform’s built-in provider, so this action models the boundary without touching a registry. The plan file is inspectable; no state is created because we never apply.</p>
+<p>In a real pipeline keep application promotion credentials unable to alter registry or cloud policy. Use a state backend with access control and locking, and treat state and plan files as sensitive even when terminal output masks values. Apply only the reviewed plan under the expected identity/workspace, after verifying that it is still current. A stale plan, unexpected deletion, changed provider, or workspace mismatch is a hold. Application rollback does not roll back infrastructure, and undoing infrastructure can itself destroy data.</p>
+<p>Official references: <a href="https://developer.hashicorp.com/terraform/cli/run">Terraform workflow</a> and <a href="https://docs.hashicorp.com/terraform/language/resources/terraform-data">built-in terraform_data</a>.</p>
+</section>
+<section id="CI15-lab"><h2>Experiment: inspect a local plan without applying</h2>
+<p>From the checkout root with Python and Terraform 1.4+, allow eight minutes; the integrated harness uses Terraform 1.17.3 here. Predict the exit codes: invalid variable gives 1, plan with changes gives 2 under <code>-detailed-exitcode</code>, and no changes would give 0. Run:</p>
+<pre tabindex="0" aria-label="Run provider-free Terraform plan check"><code>python3 labs/integration.py terraform</code></pre>
+<p>Expect <code>PASS Terraform fmt, validate, reject six days, show a 30-day plan; no apply</code>. The harness copies the exact <a href="examples/terraform/main.tf">input</a> to scratch, initializes without a backend, validates, plans twice, checks the successful plan JSON, and removes the scratch directory. Any state file creation, unexpected action or accepted six-day policy would falsify the intended boundary. Do not run apply or source an existing cloud environment for this experiment.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>A reviewer approves a plan for staging; an operator points the apply job at production. Which invariants should block it?</p>
+<details data-object="disclosure" data-source="CI15-answer"><summary>Worked answer</summary><p>Bind approval to the target workspace/backend, account identity, configuration revision and exact plan; authorize independently for production. A similar stdout diff is not authorization to apply in a different environment.</p></details>
+<ul><li>Record the invalid input, reviewed resource action, absence of state and why this is not cloud verification.</li><li>Describe who owns retention and who owns application promotion.</li></ul>
+<p>Next: protect the people and services producing these assertions.</p>
+</section>
+
+<p><a href="#progress" data-record="CI15">Record CI15 evidence</a></p>
+<nav class="pager" aria-label="CI15 lesson navigation"><span>Previous: <a href="#CI14">CI14 · GitOps and Argo CD</a></span><span>Next: <a href="#CI16">CI16 · Supply chain controls</a></span></nav>
+</article><article id="CI16" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI16 / Week 8</p>
+<h1 tabindex="-1">Supply chain controls</h1><p class="outcome">Use scoped short-lived identities, dependency checks, an SBOM and artifact verification.</p></header>
+<p class="lede">The bytes match the digest in a release manifest. What if an untrusted builder produced both the bytes and the manifest?</p>
+<section><h2>Bind content, producer, and permission</h2>
+<p>A digest identifies content but does not tell you who built it or why it is acceptable. A <strong>software bill of materials</strong> (SBOM) inventories components in a subject; an inventory is not an assertion that those components are safe. <strong>Provenance</strong> describes a build, including subject, inputs and builder identity. In production, verify an authenticated attestation against a trusted producer policy and bind its subject to the exact digest actually deployed. The branch that supplied the release manifest should not be allowed to forge its verifier or its producer’s attestation.</p>
+<p>Long-lived credentials copied into every CI job make trust hard to bound. An OIDC-enabled job can obtain a job identity token and exchange it for a narrowly scoped short-lived credential. The relying party must validate the issuer and audience and restrict subjects (for example, repository, trusted workflow and protected environment); an issuer alone is not an authorization rule. Separate write permission to a named artifact repository from deploy permission to a named environment. A PR check normally needs neither. When signing is available, verify issuer/signing identity, subject digest and required provenance before consulting the release approval, rather than treating an arbitrary valid signature as sufficient.</p>
+<p>In the fixture, the expected builder is <code>fixture-builder</code>, the audience is <code>lab-registry</code>, the publish scope is <code>delivery:publish</code> and the expiry is five minutes after the modeled decision instant. Expiry exactly at that instant is rejected. An inventory for the same digest that lists a floating component also fails the allowlist. Verification keeps the digest, component inventory and build claim separate so an attestation for DEV cannot authorize a different candidate. The output includes a minimal CycloneDX SBOM with the artifact subject and locked body input, not a runtime inventory or full vulnerability scanner; the token is a plain tuple, not a verified security token.</p>
+<p>References: <a href="https://docs.github.com/en/actions/concepts/security/openid-connect">GitHub OIDC trust</a> and <a href="https://slsa.dev/spec/v1.2/build-provenance">SLSA v1.2 build provenance</a> and the <a href="https://cyclonedx.org/docs/1.6/json/">CycloneDX 1.6 format</a>.</p>
+</section>
+<section id="CI16-lab"><h2>Experiment: validate a short-lived policy and subject</h2>
+<p>From the checkout root with Python and Git, allow eight minutes. Predict the first failed check for an expired token, unexpected component, and a valid digest for the wrong artifact.</p>
+<pre tabindex="0" aria-label="Run supply chain evidence policy model"><code>python3 labs/experiments.py supply</code></pre>
+<p>Expect one <code>REJECT identity policy</code> and two <code>REJECT evidence policy</code> lines, then a simulated pass with the expected tuple, inventory and subject. Repair by supplying matching trusted evidence, not by changing the verifier to accept every builder. Acceptance of the wrong subject would falsify the evidence binding. Scratch resources are removed; there is no issuer, signer, credential request or real vulnerability scan.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>A signed attestation from the right workflow names the DEV image. Its SBOM lists only known components. Does this authorize the stage candidate?</p>
+<details data-object="disclosure" data-source="CI16-answer"><summary>Worked answer</summary><p>No: reject the subject mismatch first. Even a good candidate attestation and correct inventory still need change review, environment authorization and an independent reader result.</p></details>
+<ul><li>Record issuer/audience/scope/lifetime checks separately from inventory and digest checks.</li><li>State which authenticity controls the lab intentionally did not exercise.</li></ul>
+<p>Next: handle changes whose effects survive an image or configuration rollback.</p>
+</section>
+
+<p><a href="#progress" data-record="CI16">Record CI16 evidence</a></p>
+<nav class="pager" aria-label="CI16 lesson navigation"><span>Previous: <a href="#CI15">CI15 · Infrastructure delivery</a></span><span>Next: <a href="#CI17">CI17 · Rollback and schema changes</a></span></nav>
+</article><article id="CI17" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI17 / Week 8</p>
+<h1 tabindex="-1">Rollback and schema changes</h1><p class="outcome">Plan compatible expansion, backfill, migration, rollback and later cleanup.</p></header>
+<p class="lede">You restored the previous image and config, but the previous writer no longer understands the database. Is that a rollback?</p>
+<section><h2>Use compatibility windows, not destructive reversals</h2>
+<p>Rollback of application state restores image and configuration, not accumulated database writes. An <strong>expand–migrate–contract</strong> approach separates adding backward-compatible schema from switching reads/writes and finally removing obsolete data. First add fields that old binaries can ignore and old writes can omit. Backfill existing rows in bounded, observable batches. During mixed-version operation, dual-write or reconcile changes committed after your backfill cursor, then migrate readers. Only after the rollback horizon closes should you contract the old schema. A backup is a recovery option with data-loss and downtime trade-offs, not a promise that restoring it is safe while writes continue.</p>
+<p>In a separate relational experiment (not the three-record body), write ten opportunities with amounts 1 through 10, totaling 55. Enforce uniqueness on the source and UTC interval, not the attempt ID. Retry keys 1, 4 and 10 with identical amounts: the scoped insert conflict does nothing, the existing payload matches, and the row count stays 10. A retry with amount 999 for key 1 is different: return an explicit conflict and leave the original payload and total alone. Treating every uniqueness conflict as success would silently accept contradictions.</p>
+<p>The expansion adds nullable <code>amount_cents</code> and backfills <code>amount * 100</code>. Existing totals reconcile to 5,500 cents and old reads of <code>amount</code> still total 55. The experiment exercises an old writer on a new opportunity after the backfill; it can still write and leaves new cents NULL. That is evidence you need an incremental reconciliation or a read fallback before a cutover to cents-only readers. Test both versions while compatibility is open. SQLite’s local transaction demonstrates atomic comparison in one connection; real multi-worker systems need a durable attempt trail, isolation appropriate to their database, and independently visible delivery verification.</p>
+<p>See <a href="https://www.sqlite.org/lang_upsert.html">SQLite UPSERT</a> for scoped conflict targets.</p>
+</section>
+<section id="CI17-lab"><h2>Experiment: replay without double counting or overwriting</h2>
+<p>From the checkout root, allow eight minutes with Python/SQLite. Predict the total after three identical retries, then after the conflicting retry. Run the <a href="labs/replay.py">transactional replay</a>.</p>
+<pre tabindex="0" aria-label="Run transactional replay with an expanded schema"><code>python3 labs/replay.py</code></pre>
+<p>Expect <code>REJECT conflicting retry: inventory 2030-01-01T09:00:00Z</code> and <code>PASS 10 keys, 55 units, 5500 cents; expanded schema retains old read path</code>. A status-zero replay that increments the count or changes the sum falsifies the idempotency claim. The repair is to keep the original row and investigate the conflicting producer, not overwrite it. Continue to accept an old writer while keeping cents nullable; observe the NULL debt before migrating. The database is in memory and closes on exit.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>One old writer is still alive after backfill, but the new reader refuses any row with NULL cents. Can you begin the contract migration?</p>
+<details data-object="disclosure" data-source="CI17-answer"><summary>Worked answer</summary><p>No. New rows can still contain NULL. Reconcile new writes or use a compatible read fallback and verify mixed-version reads; postpone contract until legacy writers and the rollback horizon are gone.</p></details>
+<ul><li>Record distinct keys, attempt outcomes, total before/after replay and the expanded total.</li><li>Specify how to detect writes after backfill and what is safe to restore without dropping data.</li></ul>
+<p>Next: combine detection, scoped mitigation and independent validation in one timed incident.</p>
+</section>
+
+<p><a href="#progress" data-record="CI17">Record CI17 evidence</a></p>
+<nav class="pager" aria-label="CI17 lesson navigation"><span>Previous: <a href="#CI16">CI16 · Supply chain controls</a></span><span>Next: <a href="#CI18">CI18 · Release incident</a></span></nav>
+</article><article id="CI18" tabindex="-1" data-week="8">
+<header class="hero"><p class="eyebrow">Fieldnotes / CI18 / Week 8</p>
+<h1 tabindex="-1">Release incident</h1><p class="outcome">Time recovery from a bad image or configuration. Verify data as well as readiness.</p></header>
+<p class="lede">Prod-sim says its new Pod would be Ready. The reader sees 101, 102, 102. Can you restore delivery before the recovery deadline?</p>
+<section><h2>Keep a timeline from first bad evidence to first good evidence</h2>
+<p>Start the incident clock at detection, not when you finish investigating. Confirm the symptom at the reader: (inventory, 09:30 UTC) with a duplicate body, not merely a failed deploy. A worker can be reachable and return a successful status while serving stale or malformed output. Compare desired and observed image/config to the reviewed manifest, then compare with the previous known-good pair. Choose the reversible action with the smallest blast radius; do not use schema cleanup as mitigation. Restore image <em>and</em> configuration and check the previous digest still resolves.</p>
+<p>In the integrated rehearsal the last release is B. DEV contains both the selected change and the unselected preview. Reconstruct the single approved change on B. In a separate disposable repository, check atomic feature group selection and the hotfix. In the primary repository, check the staged candidate, require the approved Release PR object, and refuse an empty or insufficient canary. On successful evidence tag the reviewed SHA and change prod-sim to the tested digest. Now simulate out-of-band configuration drift after promotion. Readiness alone would show no problem; the independent body validator rejects the duplicate. The model restores the prior image/digest and cfg-1, reads at 09:40 and 09:50 with matching opportunity keys, and reports two good windows. This demonstrates the meaning of recovery, not real two-window collection: the intervals are simulated and the printed timing measures local remediation code only.</p>
+<p>In an owned environment, collect the actual time of first recovered delivery, then confirm a second fresh opportunity. If two ten-minute windows would exceed your mitigation objective, report the mitigation time and follow-up confirmation separately; do not backdate either. Keep the failing receipt for review. If the baseline artifact is unavailable or the schema no longer supports it, hold the rollback and choose a separately validated forward repair or independent fallback; a Git revert alone cannot recover deleted content or undo writes.</p>
+</section>
+<section id="CI18-lab"><h2>Integrated lab: rehearse promotion, failure and rollback</h2>
+<p>From the checkout root with Python and Git, allow 15–20 minutes for prediction, execution and evidence review. No cluster, network or real ticket is used. Predict what happens after a missing label, a partial group, an untested main candidate, zero canary samples, two good samples and an invalid body. Save a new receipt in a disposable directory.</p>
+<pre tabindex="0" aria-label="Run the capstone and save evidence"><code>scratch=$(mktemp -d) &amp;&amp;
+python3 labs/release.py --evidence "$scratch/capstone.json" &amp;&amp;
+cat "$scratch/capstone.json"</code></pre>
+<p>Expect the named REJECT controls, <code>HOLD 0/2 opportunities</code> then PASS after three, and <code>RECOVERED prior image and config in …s local wall time; two simulated windows GOOD</code>. Verify the manifest and receipt below; compare with the <a href="evidence/capstone-simulated.json">recorded local rehearsal</a> (commit IDs and duration can vary). The controlled post-release fault changes only config but the recovery restores the whole prior pair. A stale key counted as good, an unrelated file in the candidate, a prod-sim digest unlike the stage digest, a tag aimed at main, or a restored pair that still delivers bad data falsifies the claim. Save a copy of the JSON as simulated evidence if desired; the command will not overwrite an existing path.</p>
+<pre tabindex="0" aria-label="Clean up capstone evidence"><code>rm -f "${scratch:?}/capstone.json"
+rmdir "${scratch:?}"</code></pre>
+</section>
+<section><h2>Transfer and capstone acceptance</h2>
+<p>Incident variation: content is 101, 102, 103 after rollback, but the response is for the previous window. Is the clock stopped?</p>
+<details data-object="disclosure" data-source="CI18-answer"><summary>Worked answer</summary><p>No. A correct body for the wrong key is stale. Verify that the restored version publishes the expected source and scheduled interval strictly before its deadline. Distinguish mitigation applied from independently visible recovery.</p></details>
+<ul><li>Save the manifest and tag target, stage and prod-sim digest/config evidence, and a file list proving the preview is absent.</li>
+<li>Save the HOLD decisions, the invalid body result, the prior release pair, the local elapsed duration under 1,200 seconds, and subsequent reader verdicts.</li>
+<li>Write a timeline with detection, decision, change and confirmation. Label simulated opportunities and local timings explicitly; never report a live pass for this rehearsal.</li>
+<li>Write one preventive action with a falsifiable acceptance check (for example, reject a stale reader result before opening exposure).</li></ul>
+<p>Next: <a href="#progress">export the tracker</a> after filing your capstone evidence; revisit any chapter whose recovery you cannot yet explain and reproduce.</p>
+</section>
+
+<p><a href="#progress" data-record="CI18">Record CI18 evidence</a></p>
+<nav class="pager" aria-label="CI18 lesson navigation"><span>Previous: <a href="#CI17">CI17 · Rollback and schema changes</a></span><span>Next: <a href="#progress">Progress</a></span></nav>
+</article>
+<article id="progress" tabindex="-1"><header class="hero"><p class="eyebrow">Personal evidence</p><h1 tabindex="-1">Progress and lab notes</h1></header>
+<p>Completion is a study marker, not a pass. Record simulations and tool runs separately; unsupported browser storage keeps notes in this tab only, so export before closing.</p>
+<noscript><p>JavaScript is needed for the tracker. Keep a local note per chapter instead.</p></noscript>
+<form id="tracker" hidden><label>Study path <select id="path"><option value="full">Full course</option><option value="intensive">Intensive weeks</option></select></label>
+<label>Chapter <select id="chapter"><option value="CI01">CI01 · Git internals</option><option value="CI02">CI02 · Integration strategies</option><option value="CI03">CI03 · Continuous integration</option><option value="CI04">CI04 · Reproducible builds</option><option value="CI05">CI05 · Container images</option><option value="CI06">CI06 · Artifact identity</option><option value="CI07">CI07 · GitHub Actions</option><option value="CI08">CI08 · GitLab CI/CD</option><option value="CI09">CI09 · Quality gates</option><option value="CI10">CI10 · Environment promotion</option><option value="CI11">CI11 · Release manifest and versioning</option><option value="CI12">CI12 · Deployment patterns</option><option value="CI13">CI13 · Helm delivery</option><option value="CI14">CI14 · GitOps and Argo CD</option><option value="CI15">CI15 · Infrastructure delivery</option><option value="CI16">CI16 · Supply chain controls</option><option value="CI17">CI17 · Rollback and schema changes</option><option value="CI18">CI18 · Release incident</option></select></label>
+<label><input type="checkbox" id="done"> Study complete</label>
+<label>Lab evidence <select id="lab"><option value="pending">Not recorded</option><option value="simulated">Simulation recorded</option><option value="local">Local experiment recorded</option><option value="blocked">Blocked</option></select></label>
+<label>Evidence and notes <textarea id="notes" maxlength="4000" rows="5"></textarea></label>
+<div class="actions"><button type="button" id="export">Export JSON</button><label for="backup">Import JSON (replaces tracker)</label><input id="backup" type="file" accept=".json,application/json"></div>
+</form></article>
+<p id="status" role="status"></p></main></div></body></html>

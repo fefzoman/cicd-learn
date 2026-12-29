@@ -1,0 +1,20 @@
+<p class="lede">A worker exits zero and a YAML file parses. Why might both still be unsafe to promote?</p>
+<section><h2>Layer independent checks, then test the checks</h2>
+<p>A quality gate is a decision backed by evidence collected at specific boundaries. The reader expects exactly 101, 102 and 103, one per line in any order. It rejects duplicates, missing values, empty lines, CR, NUL and extra bytes; a single final LF is optional. The C checker tracks one bit per valid ID and stops at an invalid row. For 101, 102, 102 it transitions from bits 000 to 001 to 011, then detects that bit 010 is already set; 103 never arrives. The independent Python checker tests cardinality and set equality. Counting three lines would accept this defect.</p>
+<p>Even two independent validators can agree on a wrong contract. Compare the accepted and rejected inputs to the contract itself. Then add checks at other boundaries: Helm renders exact resource values but does not test a running rollout; Terraform validates configuration but does not prove a safe infrastructure plan. None of these establishes freshness. Independently observe source, scheduled interval, visible time and contents. At 09:10 exactly, a delivery for 09:00 fails its deadline even if bytes are correct.</p>
+<p>See <a href="../C-lern/lessons/29-file-records.html#record-trace">C course: trace seen IDs and errors</a> for a richer file parsing exercise; the local <a href="labs/records.c">C checker</a> and <a href="labs/reader.py">reader</a> are independent of that checkout. The two tools deliberately share the small contract, not the same implementation.</p>
+</section>
+<section id="CI09-lab"><h2>Experiment: block bad content at more than one boundary</h2>
+<p>From the checkout root, allow ten minutes. Python, Git and a C17 compiler are required; Helm and Terraform integrations are separately opt-in. Predict the result for reordered records, duplicate 102 and a NUL after a valid-looking line.</p>
+<pre tabindex="0" aria-label="Run quality gate fixtures and offline integrations"><code>python3 labs/experiments.py quality
+python3 labs/release.py
+python3 labs/integration.py helm
+python3 labs/integration.py terraform</code></pre>
+<p>Expect <code>good PASS</code>, <code>duplicate REJECT</code>, <code>reordered PASS</code> and <code>nul REJECT</code>. The release run also rejects a staged configuration producing a duplicate. Helm rejects tag-shaped input, then renders the digest; Terraform rejects a six-day retention setting, then saves a 30-day plan. Repair by correcting data and inputs, not relabeling a failure as success. A duplicate accepted by either checker or a failed receipt that promotes would falsify the gate. Temp files are removed; the optional commands contact neither Kubernetes nor an infrastructure provider.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>A worker serves valid bytes for yesterday’s interval. Which check fails, and what result should the branch check use?</p>
+<details data-object="disclosure" data-source="CI09-answer"><summary>Worked answer</summary><p>The independent reader rejects the scheduled key before considering the body. A branch can retain its body-test success, but staging evidence must fail and block promotion. Preserve both results so the operator knows where to investigate.</p></details>
+<ul><li>Record fixture exits and separate lint, render, plan and staging evidence.</li><li>Explain why approving the labels alone could not make the bad configuration eligible.</li></ul>
+<p>Next: attach different consumers and permissions to DEV, staging and production.</p>
+</section>

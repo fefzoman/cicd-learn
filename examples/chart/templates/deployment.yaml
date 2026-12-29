@@ -1,0 +1,34 @@
+{{- if not (regexMatch "^sha256:[0-9a-f]{64}$" .Values.image.digest) }}
+{{- fail "image.digest must be a full sha256 digest" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.replicas }}
+  progressDeadlineSeconds: 120
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+      annotations:
+        delivery.example.invalid/configuration: {{ .Values.configuration | quote }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: delivery
+          image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
+          env:
+            - name: CONFIG_REVISION
+              value: {{ .Values.configuration | quote }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

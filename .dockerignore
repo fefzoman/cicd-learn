@@ -1,0 +1,7 @@
+**
+!examples/
+!examples/Dockerfile
+!labs/
+!labs/reader.py
+!labs/fixtures/
+!labs/fixtures/good.txt

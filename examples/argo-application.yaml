@@ -1,0 +1,21 @@
+# Inert reference. The domain and chart image are deliberately not deployable.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: delivery
+  namespace: argocd
+spec:
+  project: delivery-restricted
+  source:
+    repoURL: https://git.example.invalid/platform/delivery-state.git
+    targetRevision: main
+    path: examples/chart
+    helm:
+      valueFiles: [candidate.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: prod-sim
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false

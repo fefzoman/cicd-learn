@@ -1,0 +1,27 @@
+<p class="lede">An on-call engineer rolls back a Deployment by hand. Why does it return to the broken digest five minutes later?</p>
+<section><h2>Observe a reconciliation loop, then change its input</h2>
+<p>In GitOps, a versioned Git source declares desired state. A controller renders it, compares desired resources to observed cluster resources, and can apply differences according to policy. <strong>Drift</strong> is a mismatch, not proof of user-visible harm. <strong>Synced</strong> is agreement about declared resources, not reader success. Argo CD can use Helm to render resources without Helm being the actor that manages release history; Argo owns the sync and status. Avoid independent Helm or Terraform actors writing Argo-managed fields.</p>
+<figure data-object="topology" data-source="CI14-reconcile">
+<strong class="eyebrow">Who owns the rollback?</strong>
+<div class="scroll" role="region" tabindex="0" aria-label="GitOps controller feedback and separate reader">
+<svg class="obj-svg" viewBox="0 0 650 237" role="img" aria-labelledby="argo-title argo-desc">
+<title id="argo-title">GitOps feedback and independent observation</title><desc id="argo-desc">Git supplies desired image and configuration to Argo. Argo applies to the live workload and observes it in a loop. The workload delivers to a separate reader. Reverting Git changes what Argo applies; a live-only edit does not change Git.</desc>
+<defs><marker id="argo-arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<g class="nodes"><rect x="15" y="35" width="147" height="49"/><rect x="249" y="35" width="151" height="49"/><rect x="493" y="35" width="145" height="49"/><rect x="493" y="171" width="145" height="49"/></g>
+<g class="edges" marker-end="url(#argo-arrow)"><path d="M162 59 H249"/><path d="M400 59 H493"/><path d="M510 84 V116 H329 V84"/><path d="M566 84 V171"/></g>
+<g text-anchor="middle"><text x="88" y="64">Git declaration</text><text x="324" y="64">Argo CD</text><text x="566" y="64">Live workload</text><text x="566" y="200">Reader</text><text x="205" y="47">renders</text><text x="446" y="47">applies</text><text x="421" y="140">observes state</text><text x="602" y="131">delivers</text></g>
+</svg></div><figcaption>Change the source of truth to make rollback persist. Observe delivery independently of resource agreement.</figcaption></figure>
+<p>Initial desired pair D0/cfg-1 is synced. An out-of-band edit changes live to D1/cfg-bad and produces drift; self-heal can restore the declaration. Now suppose Git itself declares a bad pair D1/cfg-2. A direct edit to D0 may be reverted by that same self-heal loop. Revert the declarative change, let the controller compare and apply D0/cfg-1, inspect rollout events, then check fresh reader windows. Pruning is a separate policy: removing a resource from Git need not delete it unless deletion is enabled and allowed. The inert <a href="examples/argo-application.yaml">Application</a> marks self-heal enabled and pruning disabled.</p>
+<p>See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/">Argo CD automated sync and rollback limits</a>. This course makes no Argo server calls.</p>
+</section>
+<section id="CI14-lab"><h2>Experiment: reconcile drift and a declaration revert</h2>
+<p>From the checkout root with Python and Git, allow eight minutes. Predict what will win after a live-only change and after a declared-state revert.</p>
+<pre tabindex="0" aria-label="Run GitOps reconciliation model"><code>python3 labs/experiments.py gitops</code></pre>
+<p>Expect <code>OUT OF SYNC: live image and config differ</code> then <code>SYNCED: reverted desired state restored both fields; reader GOOD</code>. The negative control introduces mismatched live state; the repair reconciles it, then commits a new declaration in a second disposable repository and runs Git revert. The live reconciliation is modeled. If either field remains new when Git has reverted, or the reader still fails after agreement, the procedure is incomplete. The dictionary and disposable Git repo are cleaned; this verifies the control-loop model, not Argo reconciliation latency.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Resources are Synced but the registry deleted the pinned manifest. What should you inspect?</p>
+<details data-object="disclosure" data-source="CI14-answer"><summary>Worked answer</summary><p>Inspect health/events and verify that the target identity can fetch the pinned artifact. Repair retention or choose an independently validated retained pair. A desired-state equality indicator cannot test registry availability or user data.</p></details>
+<ul><li>Record the declared and observed pair before and after revert, and the independent reader result.</li><li>Name one field owner and explain why bypassing it creates recurring drift.</li></ul>
+<p>Next: separate app ownership from infrastructure decisions with longer-lived consequences.</p>
+</section>

@@ -1,0 +1,72 @@
+# Inert: this is not in .github/workflows. No external deployment commands.
+name: Delivery rehearsal
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      review_ref:
+        description: "Reviewed release-state commit; this specimen does not verify hosted reviews"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4 # For a real repository, pin audited full commit SHAs.
+        with:
+          persist-credentials: false
+      - run: make verify
+  evidence:
+    needs: checks
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 labs/release.py --evidence rehearsal.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal
+          path: rehearsal.json
+          if-no-files-found: error
+          retention-days: 7
+  dev:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: evidence
+    runs-on: ubuntu-24.04
+    environment: dev
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rehearsal
+      - run: python3 -c 'import json; print("DEV rehearsal", json.load(open("rehearsal.json"))["dev_digest"])'
+  prod-sim:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: evidence
+    runs-on: ubuntu-24.04
+    environment: prod-sim # Configure required reviewers and branch policy outside YAML.
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rehearsal
+      - name: Inspect same-run simulated receipt, do not deploy
+        env:
+          REVIEW_REF: ${{ inputs.review_ref }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          if not re.fullmatch(r"[0-9a-f]{40}", os.environ["REVIEW_REF"]):
+              raise SystemExit("Expected an exact Git SHA")
+          receipt = json.load(open("rehearsal.json"))
+          assert receipt["simulation"] is True
+          assert receipt["manifest"]["digest"] == receipt["prod_sim_digest_before_rollback"]
+          print("HOLD: hosted review and live evidence are not verified by this specimen")
+          PY

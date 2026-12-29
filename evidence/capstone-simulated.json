@@ -1,0 +1,99 @@
+{
+  "simulation": true,
+  "manifest": {
+    "base": "607ae16943375ff4d4534d164011e01f87cb4f4d",
+    "source": "4a6fbce62c888818a5a3ed639e59c184caa45800",
+    "selected": [
+      "PR-11"
+    ],
+    "digest": "sha256:0122d6acac02015b1ce2dde952ee135bf2ea951ad5246c8f2e5258b59aee8b86",
+    "config": "cfg-2",
+    "tag": "v1.1.0",
+    "changes": {
+      "PR-11": {
+        "commit": "38a069be6264afcd233a1255a9602de1eb00c903",
+        "label": "eligible",
+        "group": ""
+      }
+    }
+  },
+  "group_rehearsal": {
+    "selected": [
+      "PR-11",
+      "PR-13",
+      "PR-15"
+    ],
+    "changes": {
+      "PR-11": {
+        "commit": "59d17c236f0ce4e92e2c4395b499a22d0034071b",
+        "label": "eligible",
+        "group": ""
+      },
+      "PR-13": {
+        "commit": "c47e9692522cd3c13d97efb857a75906131d0f2a",
+        "label": "eligible",
+        "group": "schema-v2"
+      },
+      "PR-15": {
+        "commit": "c57e63689569efd07122f8cf77591bc3681b9190",
+        "label": "eligible",
+        "group": "schema-v2"
+      }
+    }
+  },
+  "stage": {
+    "digest": "sha256:0122d6acac02015b1ce2dde952ee135bf2ea951ad5246c8f2e5258b59aee8b86",
+    "config": "cfg-2",
+    "reader": "GOOD",
+    "source": "4a6fbce62c888818a5a3ed639e59c184caa45800",
+    "visible": "2030-01-01T09:01:00+00:00"
+  },
+  "dev_digest": "sha256:acef19a95145a38b75a5a8d50e5c55fcc810c5657452f9570b1d9955e2657acf",
+  "prod_sim_digest_before_rollback": "sha256:0122d6acac02015b1ce2dde952ee135bf2ea951ad5246c8f2e5258b59aee8b86",
+  "prod_sim_config_before_rollback": "cfg-2",
+  "canary": [
+    {
+      "interval": "2030-01-01T09:00:00+00:00",
+      "visible": "2030-01-01T09:01:00+00:00",
+      "attempt": 1,
+      "reader": "GOOD"
+    },
+    {
+      "interval": "2030-01-01T09:10:00+00:00",
+      "visible": "2030-01-01T09:11:00+00:00",
+      "attempt": 1,
+      "reader": "GOOD"
+    },
+    {
+      "interval": "2030-01-01T09:20:00+00:00",
+      "visible": "2030-01-01T09:21:00+00:00",
+      "attempt": 1,
+      "reader": "GOOD"
+    }
+  ],
+  "negative_controls": {
+    "bad_body": "INVALID BODY",
+    "no_samples": "HOLD",
+    "two_samples": "HOLD"
+  },
+  "tag_target": "4a6fbce62c888818a5a3ed639e59c184caa45800",
+  "selected_files": [
+    "body.txt",
+    "sort.txt"
+  ],
+  "rollback": {
+    "release": {
+      "base": "607ae16943375ff4d4534d164011e01f87cb4f4d",
+      "source": "607ae16943375ff4d4534d164011e01f87cb4f4d",
+      "selected": [],
+      "digest": "sha256:bc47de99106f2497cdaf2174c46781ed2a908626e93b939add095121285f50a9",
+      "config": "cfg-1",
+      "tag": "v1.0.0"
+    },
+    "reader": [
+      "GOOD",
+      "GOOD"
+    ],
+    "local_seconds": 0.00030633294954895973
+  }
+}

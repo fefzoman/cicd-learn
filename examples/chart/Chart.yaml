@@ -1,0 +1,4 @@
+apiVersion: v2
+name: delivery
+description: Offline render specimen; not a production service
+version: 0.1.0

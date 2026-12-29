@@ -1,0 +1,17 @@
+<p class="lede">Two builders read the same delivery file and both pass. Why do their archive digests still disagree?</p>
+<section><h2>Pin inputs and normalize what the builder emits</h2>
+<p>A build is reproducible within a defined scope when the same declared inputs produce byte-identical outputs. Source alone is an incomplete input: compiler and interpreter, architecture, package choices, locale, resolved base image, environment and clocks can all affect the result. A dependency <strong>pin</strong> identifies expected content or a specific resolution; a lock file records the selection, including transitive dependencies when the ecosystem supports it. A tag pointing to moving content is not a pin.</p>
+<p>An archive demonstrates the problem without an image registry. Its entry contains filename, modification time, mode and bytes. The lab stores <code>delivery.txt</code> unchanged in two ZIP archives and changes the entry date from 1980 to 2020. Both unzip to identical input; the header and central-directory timestamp differ, so the archive digest changes. Fix the timestamp, entry permissions, ordering and format, then compare independent outputs again. A match establishes reproducibility for those inputs and the tool implementation tested, not on every interpreter or platform.</p>
+<p>On real builds, pin base and package content, prevent undeclared network access, publish the toolchain version and use a clean workspace for each comparison. If two outputs differ, compare manifest and metadata before blaming code. A rebuild may verify a reproducibility claim but should not swap in new bytes for promotion. Preserve the original tested object. Likewise, byte equality proves identity, not security or product correctness; a poisoned input can be reproducible.</p>
+</section>
+<section id="CI04-lab"><h2>Experiment: compare clean archive builds</h2>
+<p>From the checkout root with Python, allow six minutes. Inspect the <a href="labs/fixtures/body.sha256">content lock</a> and predict the pair that matches. Run the experiment; it writes three independent output directories, removes them on exit, and never modifies the fixture.</p>
+<pre tabindex="0" aria-label="Build and compare ZIP archives"><code>python3 labs/experiments.py build</code></pre>
+<p>Expect <code>DIFFERENT with variable timestamps; IDENTICAL after pinning sha256:…</code>, where the digest names the normalized archive, not the input lock. The controlled failure is the unnormalized entry clock, repaired by explicitly pinning the date. Equal archive bytes in the unnormalized case would falsify that control; unequal repaired bytes require inspecting the metadata rather than ignoring a mismatch.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Hold the archive date constant but switch from Linux to a macOS builder. What must you still compare?</p>
+<details data-object="disclosure" data-source="CI04-answer"><summary>Worked answer</summary><p>Compare inputs and tool versions, file modes, order, line endings and archive encoder settings. A fixed date eliminates one variation; it does not show that platform metadata or compression output agree.</p></details>
+<ul><li>Record the fixed and varied input, the failed comparison and the repaired digest.</li><li>Explain why comparing the extracted payload alone is insufficient.</li></ul>
+<p>Next: apply the same distinction to a container filesystem and its runtime contract.</p>
+</section>

@@ -1,0 +1,47 @@
+# Inert: intentionally not in the root. Use disposable runners and no secrets.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - when: never
+stages: [check, evidence, deploy]
+default:
+  tags: [isolated-lab]
+  timeout: 5 minutes
+checks:
+  stage: check
+  script: [make verify]
+evidence:
+  stage: evidence
+  needs: [checks]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web"'
+  script:
+    - python3 labs/release.py --evidence rehearsal.json
+  artifacts:
+    paths: [rehearsal.json]
+    expire_in: 7 days
+dev:
+  stage: deploy
+  needs:
+    - job: evidence
+      artifacts: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  environment: dev
+  script:
+    - python3 -c 'import json; print("DEV rehearsal", json.load(open("rehearsal.json"))["dev_digest"])'
+prod-sim:
+  stage: deploy
+  tags: [protected-lab]
+  needs:
+    - job: evidence
+      artifacts: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: false
+  environment: prod-sim
+  script:
+    - python3 -c 'import json; r=json.load(open("rehearsal.json")); assert r["simulation"] is True and r["manifest"]["digest"] == r["prod_sim_digest_before_rollback"]; print("HOLD, simulated receipt only")'

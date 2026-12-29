@@ -1,0 +1,23 @@
+<p class="lede">The GitHub promotion job waited for evidence and a reviewer. Is a GitLab <code>when: manual</code> line an equivalent security boundary?</p>
+<section><h2>Translate the intent, not just keywords</h2>
+<p>GitLab <code>workflow: rules</code> accepts or rejects the pipeline as a whole. Individual job <code>rules</code> choose whether a job exists in that pipeline, with the first matching rule applied. Stages give default ordering; <code>needs</code> specifies a dependency graph and can allow a job to start before unrelated prior-stage jobs finish. With <code>needs</code>, explicitly select the artifact-producing job and artifact transfer. A dependency on a job excluded by its rules can invalidate the pipeline; optional needs are not a safe default for mandatory release evidence.</p>
+<div class="scroll table-scroll obj-table" tabindex="0" role="region" aria-label="GitHub and GitLab workflow translation" data-object="comparison" data-source="CI08-translation"><table>
+<caption>Translate delivery responsibilities</caption>
+<thead><tr><th scope="col">Responsibility</th><th scope="col">GitHub</th><th scope="col">GitLab</th></tr></thead>
+<tbody><tr><th scope="row">Event selection</th><td><code>on</code> plus job condition</td><td><code>workflow: rules</code> plus job rules</td></tr>
+<tr><th scope="row">Evidence transfer</th><td>Explicit upload/download in dependent jobs</td><td>Artifact paths; <code>needs: artifacts: true</code></td></tr>
+<tr><th scope="row">Deployment authorization</th><td>Environment settings and protected ref</td><td>Protected environment plus deployment approval and protected runner policy</td></tr>
+<tr><th scope="row">Manual decision</th><td>Dispatch or environment reviewer</td><td>Manual job; independent deployment approval when configured</td></tr></tbody></table></div>
+<p>In <a href="examples/gitlab-ci.yml">the inert example</a>, a merge-request pipeline has checks but no evidence producer or deployment. A default-branch push has checks, evidence and DEV. A web pipeline on a protected default branch has checks, evidence and a blocking manual prod-sim job. That job uses a protected runner tag as a routing request; runner protection itself is a server setting. A manual click is not equivalent to restricted deployment access. Configure protected environments and an independent reviewer where supported by your GitLab tier; consult <a href="https://docs.gitlab.com/ci/environments/deployment_approvals/">deployment approvals</a> and <a href="https://docs.gitlab.com/ci/yaml/">YAML syntax</a>. The specimen consumes and labels simulated evidence only.</p>
+</section>
+<section id="CI08-lab"><h2>Experiment: prove mandatory evidence survives translation</h2>
+<p>From the checkout root with Python, allow eight minutes. Trace <code>workflow</code>, job rules and <code>needs</code> for merge request, failed default-branch push, and protected web pipeline. As a controlled thought failure, remove evidence from the web rule while leaving the deployment dependency: the producer is missing. Restore the producer on all deployment paths. Check the intended decisions with the local event model.</p>
+<pre tabindex="0" aria-label="Run the translated pipeline decision model"><code>python3 labs/experiments.py ci</code></pre>
+<p>Expect downstream SKIP after failure and DEV RUN after repair. A graph with an enabled deployment and no required evidence producer falsifies the translation even if GitLab could parse the YAML; the exercise does not run GitLab’s instance-dependent CI Lint or verify real tier features. No runner or environment is created, and the local scratch directory is removed.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>How would you handle an artifact that expires while the production job waits for review?</p>
+<details data-object="disclosure" data-source="CI08-answer"><summary>Worked answer</summary><p>Hold. Recover the exact immutable object and its trusted receipt from authorized retention, or stage anew and obtain a matching review. Never switch to latest artifacts from another run without verifying the subject.</p></details>
+<ul><li>Record the event table; mark any required server settings as not exercised.</li><li>Show why making the evidence dependency optional would violate the release contract.</li></ul>
+<p>Next: decide what the checks actually establish.</p>
+</section>

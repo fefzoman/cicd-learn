@@ -1,0 +1,28 @@
+<p class="lede">You reviewed a commit at 09:00. At 09:03 main advances. What exactly goes into a tag created at 09:04?</p>
+<section><h2>Follow the object, not the name</h2>
+<p>In the Git you already use, checkout and merge appear to move files. Underneath, Git stores objects and movable names separately. A <strong>blob</strong> stores file bytes without a filename. A <strong>tree</strong> stores names, modes and references to blobs or nested trees. A <strong>commit</strong> names a root tree, parent commits and metadata such as the author and message. It identifies a snapshot together with its history context. Two commits can name the same tree and still have different identities because their parents or metadata differ.</p>
+<p>A <strong>ref</strong> is a name for an object. When <code>HEAD</code> names the branch ref <code>refs/heads/main</code>, publishing a new local commit advances main; the previous commit is unchanged. In detached HEAD, HEAD names a commit directly. You can inspect or build it without moving main. A lightweight tag names an object directly; an annotated tag names a tag object that itself names the target. An annotated tag is not automatically signed, and a tag ref can be rewritten by someone with permission. Teams protect release tags as policy.</p>
+<figure data-object="topology" data-source="git-ref-graph">
+<strong class="eyebrow">Object graph after the repair</strong>
+<div class="scroll" tabindex="0" role="region" aria-label="Git references and history">
+<svg class="obj-svg" viewBox="0 0 630 255" role="img" aria-labelledby="git-title git-desc">
+<title id="git-title">The tag and main resolve to different commits</title><desc id="git-desc">Main points to X. Tag v1.0.0, through its annotation, and detached HEAD point to R. X has parent R. R has parent B and names the reviewed file tree.</desc>
+<defs><marker id="git-arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<g class="nodes"><rect x="16" y="18" width="144" height="36"/><rect x="233" y="18" width="144" height="36"/><rect x="450" y="18" width="158" height="36"/><rect x="16" y="126" width="144" height="40"/><rect x="233" y="126" width="144" height="40"/><rect x="450" y="126" width="158" height="40"/><rect x="233" y="202" width="144" height="36"/></g>
+<g class="edges" marker-end="url(#git-arrow)"><path d="M88 54 V126"/><path d="M305 54 V126"/><path d="M529 54 V90 H350 V126"/><path d="M160 146 H233"/><path d="M377 146 H450"/><path d="M305 166 V202"/></g>
+<g text-anchor="middle"><text x="88" y="41">main</text><text x="305" y="41">v1.0.0 · tag</text><text x="529" y="41">detached HEAD</text><text x="88" y="151">X · unrelated</text><text x="305" y="151">R · reviewed</text><text x="529" y="151">B · baseline</text><text x="305" y="226">reviewed tree</text><text x="197" y="135">parent</text><text x="413" y="135">parent</text></g>
+</svg></div><figcaption>X includes an unrelated file. The arrow from X to R is ancestry, not permission to ship X.</figcaption></figure>
+<p>Suppose B contains the service’s delivery file (101, 102 and 103), R adds an operator note, and X adds an unrelated feature file. Tagging HEAD while attached to main after X tags X. A correct repair names R. <code>v1.0.0^{}</code> recursively dereferences the annotation to its target; <code>v1.0.0^</code> selects the target commit’s first parent. These suffixes answer different questions. <code>ls-tree</code> answers what files are present even when your working tree is elsewhere. A green build of X would not change what either ref resolves to.</p>
+<p>Reference: <a href="https://git-scm.com/book/en/v2/Git-Internals-Git-Objects">Git’s object model</a> and <a href="https://git-scm.com/docs/gitrevisions">revision syntax</a>.</p>
+</section>
+<section id="CI01-lab"><h2>Experiment: tag the reviewed snapshot</h2>
+<p>From the <code>cicd-learn</code> checkout root, allow five minutes; use Python 3.10+ and Git 2.28+. No remote is configured. Predict which tag shows <code>unselected.txt</code> before running <a href="labs/git_objects.py">the experiment</a>.</p>
+<pre tabindex="0" aria-label="Run the Git experiment"><code>python3 labs/git_objects.py</code></pre>
+<p>The script creates an empty main, writes three commits, tags the wrong tip, detaches at R and creates the corrected tag. Read the variable commit IDs and tree-entry IDs, then look for <code>REJECT wrong: contains unselected.txt</code> and <code>PASS v1.0.0: reviewed snapshot only</code>. The second line is justified by a positive tree check, not just the presence of an annotation. A corrected tag that resolves to X, or one that resolves to R but still contains the unrelated file, falsifies the release claim. Force neither a real ref nor a cleanup command: the disposable directory is removed on exit.</p>
+</section>
+<section><h2>Transfer and evidence</h2>
+<p>Predict the result if X is already merged before the approved change and R is now a descendant of X. Is tagging R enough?</p>
+<details data-object="disclosure" data-source="CI01-answer"><summary>Worked answer</summary><p>No. R’s tree may already contain X. Start from the known baseline and replay just the approved change, then check the resulting tree and ancestry. If that change depends on X, fail closed rather than quietly including it.</p></details>
+<ul><li>Save the two resolutions and the file lists that distinguish them.</li><li>Explain why an annotated tag is different from its target and why detached HEAD did not rewind main.</li></ul>
+<p>Next: construct a candidate when the desired changes are not a contiguous prefix of main.</p>
+</section>
