@@ -11,7 +11,11 @@ default:
   timeout: 5 minutes
 checks:
   stage: check
-  script: [make verify]
+  script:
+    - |
+      printf 'event=%s ref=%s event_sha=%s checkout=%s\n' "$CI_PIPELINE_SOURCE" "$CI_COMMIT_REF_NAME" "$CI_COMMIT_SHA" "$(git rev-parse HEAD)"
+      test "$(git rev-parse HEAD)" = "$CI_COMMIT_SHA"
+      make verify
 evidence:
   stage: evidence
   needs: [checks]
@@ -30,6 +34,7 @@ dev:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   environment: dev
+  resource_group: delivery-dev
   script:
     - python3 -c 'import json; print("DEV rehearsal", json.load(open("rehearsal.json"))["dev_digest"])'
 prod-sim:
@@ -43,5 +48,6 @@ prod-sim:
       when: manual
       allow_failure: false
   environment: prod-sim
+  resource_group: delivery-prod-sim
   script:
     - python3 -c 'import json; r=json.load(open("rehearsal.json")); assert r["simulation"] is True and r["manifest"]["digest"] == r["prod_sim_digest_before_rollback"]; print("HOLD, simulated receipt only")'

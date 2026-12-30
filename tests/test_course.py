@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit, unquote
 from dataclasses import replace
+from datetime import datetime, timedelta
 import json
 import importlib.util
 import sys
@@ -11,8 +12,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'labs'), str(ROOT / 'tools')]
 from common import git, run
-from reader import valid_body
-from release import Lab, START, check_sample
+from reader import exchange, valid_body
+from release import Lab, START, check_sample, digest, encoded
+from rollout import checked_report
 
 # Python's standard library already registers 'site'; load our reader builder by path.
 spec = importlib.util.spec_from_file_location('course_site', ROOT / 'tools/site.py')
@@ -58,6 +60,13 @@ class Course(unittest.TestCase):
                 self.assertIn(f'data-record="{chapter}"', body)
                 self.assertIn(f'Previous: <a href="#{ids[index-1] if index else "home"}">', body)
                 self.assertIn(f'Next: <a href="#{ids[index+1] if index+1 < len(ids) else "progress"}">', body)
+                if chapter != 'CI08':
+                    self.assertIn(f'href="#{chapter}-core">mechanism excerpt', body)
+        intensive = page.split('aria-label="Intensive week order"', 1)[1].split('</nav>', 1)[0]
+        self.assertNotIn('#CI08', intensive)
+        layout = [intensive.index(f'href="#{i}"') for i in ids if i != 'CI08']
+        self.assertEqual(layout, sorted(layout))
+        self.assertIn('CI07 intensive lesson navigation"><span>Previous: <a href="#CI06">', page)
 
     def test_links_and_fragments(self):
         index = ROOT / 'index.html'
@@ -72,12 +81,28 @@ class Course(unittest.TestCase):
                 target = (ROOT / unquote(parsed.path)).resolve() if parsed.path else index
                 # Optional annotated sibling sources have local explanations.
                 if not target.is_relative_to(ROOT) and not target.exists():
-                    self.assertTrue(href.startswith(('../linux/', '../C-lern/', '../k8s-learn/')))
+                    self.assertTrue(href.startswith(('../linux/', '../c-learn/', '../k8s-learn/',
+                        '../docker-learn/', '../observability-learn/', '../terraform-learn/',
+                        '../performance-learn/')))
                     continue
                 self.assertTrue(target.is_file())
                 if parsed.fragment:
                     target_doc = doc if target == index else Document(target)
                     self.assertIn(unquote(parsed.fragment), target_doc.ids)
+
+    def test_standard_c_clone_link(self):
+        href = '../c-learn/lessons/29-file-records.html#record-trace'
+        self.assertIn(href, Document(ROOT / 'index.html').references)
+        self.assertNotIn('/C-lern/', builder.render())
+        with TemporaryDirectory() as temp:
+            root = Path(temp) / 'cicd-learn'
+            root.mkdir()
+            lesson = Path(temp) / 'c-learn/lessons/29-file-records.html'
+            lesson.parent.mkdir(parents=True)
+            lesson.write_text('<h2 id="record-trace">Trace seen IDs</h2>')
+            target = root / urlsplit(href).path
+            self.assertEqual(target.resolve(), lesson.resolve())
+            self.assertIn(urlsplit(href).fragment, Document(target).ids)
 
     def test_fixture_contract(self):
         data = ROOT / 'labs/fixtures'
@@ -89,7 +114,8 @@ class Course(unittest.TestCase):
 
     def test_experiments(self):
         commands = [('git_objects.py',), ('replay.py',)] + [
-            ('experiments.py', name) for name in ('ci', 'build', 'identity', 'quality', 'rollout', 'gitops', 'supply')]
+            ('experiments.py', name) for name in ('ci', 'gitlab', 'build', 'identity', 'oci', 'plan',
+                                                'quality', 'rollout', 'gitops', 'supply')]
         for script, *args in commands:
             with self.subTest(script=script, args=args):
                 run(sys.executable, str(ROOT / 'labs' / script), *args, cwd=ROOT)
@@ -107,16 +133,30 @@ class Course(unittest.TestCase):
             self.assertTrue(data['simulation'])
             self.assertEqual(manifest['selected'], ['PR-11'])
             self.assertNotIn('extra.txt', data['selected_files'])
+            self.assertTrue(data['group_rehearsal']['stale_after_hotfix'])
+            self.assertEqual(data['hotfix_rehearsal']['selected'], ['PR-14'])
+            self.assertEqual(data['hotfix_rehearsal']['files'], ['body.txt', 'fix.txt'])
             self.assertEqual(manifest['source'], data['tag_target'])
             self.assertEqual(manifest['digest'], data['stage']['digest'])
             self.assertEqual(manifest['digest'], data['prod_sim_digest_before_rollback'])
+            self.assertEqual(manifest['build_id'], data['stage']['build_id'])
+            self.assertEqual(manifest['build_id'], data['prod_sim_build_before_rollback'])
             self.assertNotEqual(manifest['digest'], data['dev_digest'])
             self.assertEqual(manifest['config'], data['stage']['config'])
             self.assertEqual(manifest['config'], data['prod_sim_config_before_rollback'])
             self.assertEqual(data['negative_controls'], {
                 'bad_body': 'INVALID BODY', 'no_samples': 'HOLD', 'two_samples': 'HOLD'})
-            self.assertEqual(len({s['interval'] for s in data['canary']}), 3)
+            self.assertEqual(data['manifest_revision'], digest(encoded(manifest)))
+            aborted, passed = data['canary_rounds']
+            self.assertEqual((aborted['decision'], passed['decision']), ('ABORT', 'PASS'))
+            self.assertEqual(len(aborted['receipts']), 4)
+            self.assertEqual(len({s['scheduled_utc'] for s in passed['receipts']}), 3)
             self.assertEqual(data['rollback']['reader'], ['GOOD', 'GOOD'])
+            confirmation = data['rollback']['confirmations']
+            first = data['rollback']['first_verified']
+            self.assertEqual(first['delivery_verdict'], 'GOOD')
+            self.assertLess(first['scheduled_utc'], confirmation[0]['scheduled_utc'])
+            self.assertLess(confirmation[0]['scheduled_utc'], confirmation[1]['scheduled_utc'])
             self.assertLess(data['rollback']['local_seconds'], 1200)
             self.assertNotEqual(data['rollback']['release']['digest'], manifest['digest'])
             self.assertNotEqual(data['rollback']['release']['config'], manifest['config'])
@@ -134,9 +174,64 @@ class Course(unittest.TestCase):
             lab.stage(substitution)
             with self.assertRaisesRegex(ValueError, 'artifact source differs'):
                 lab.gate(substitution, substitution)
+            wrong_build = replace(candidate, build_id=lab.prod.build_id)
+            lab.stage(wrong_build)
+            with self.assertRaisesRegex(ValueError, 'build identity differs'):
+                lab.gate(wrong_build, wrong_build)
             lab.stage(candidate)
-            self.assertEqual(lab.promote(candidate, candidate, []), 'HOLD')
+            round_id = lab.open_canary(candidate, START)
+            self.assertEqual(lab.promote(candidate, candidate, round_id, now=START), 'HOLD')
             self.assertEqual(git(lab.repo, 'tag', '--list', 'v1.1.0'), '')
+            change = lab.changes['PR-11']
+            lab.changes['PR-11'] = replace(change, group='changed-after-review')
+            with self.assertRaisesRegex(ValueError, 'selection metadata differs'):
+                lab.gate(candidate, candidate)
+            lab.changes['PR-11'] = change
             lab.prod = candidate
             with self.assertRaisesRegex(ValueError, 'stale baseline'):
                 lab.gate(candidate, candidate)
+
+    def test_assessment_fixtures_and_receipt_adapter(self):
+        fixtures = ROOT / 'labs/fixtures'
+        case = json.loads((fixtures / 'case-07.json').read_text())
+        self.assertEqual(case['run']['event_sha'], case['run']['checkout'])
+        self.assertEqual(set(case['trees'][case['proposed']['tree']])
+                         - set(case['trees'][case['review']['tree']]), {'extra.txt'})
+        case = json.loads((fixtures / 'case-08.json').read_text())
+        expected = datetime.fromisoformat(case['expected']['scheduled_utc'])
+        for observation, outcome in zip(case['observations'], ('STALE OR WRONG KEY', 'GOOD'), strict=True):
+            body = (fixtures / observation['body']).read_bytes()
+            observed = datetime.fromisoformat(observation['observed_utc'])
+            result = checked_report([200, observation['http'], observation['source'],
+                                     observation['reported_utc'], body.hex()], expected, observed, 'attempt-1')
+            self.assertEqual(result['delivery_verdict'], outcome)
+            self.assertEqual(result['body_verdict'], 'VALID')
+        detection = datetime.fromisoformat(case['incident_detected_utc'])
+        self.assertEqual((observed - detection).total_seconds(), 540)
+        self.assertEqual(checked_report([200, 200, 'inventory', expected.isoformat(), b'101\n102\n102\n'.hex()],
+                                        expected, observed, 'bad')['delivery_verdict'], 'INVALID BODY')
+        self.assertEqual(exchange('inventory', START, 'attempt-1', None, None, 'MISSING'),
+                         json.loads((fixtures / 'receipt-v1.json').read_text()))
+
+    def test_recorded_rollout_windows(self):
+        log = ROOT / 'evidence/minikube-rollout.jsonl'
+        events = {row['step']: row for row in map(json.loads, log.read_text().splitlines())}
+        self.assertEqual(events['detected']['http_status'], [200, 200])
+        self.assertEqual(events['detected']['receipt']['delivery_verdict'], 'INVALID BODY')
+        self.assertEqual(events['drift-returned']['receipt']['delivery_verdict'], 'INVALID BODY')
+        restored, baseline = (events[id] for id in ('reverted-declaration', 'baseline'))
+        self.assertEqual(restored['values'], baseline['values'])
+        self.assertEqual(restored['runtime_config_id'], baseline['built_config_id'])
+        self.assertGreater(len(restored['history']), len(baseline['history']))
+        self.assertLess(events['mitigation']['elapsed_seconds'], 1200)
+        windows = []
+        for step in ('first-verified', 'confirmation-1', 'confirmation-2'):
+            receipt = events[step]['receipt']
+            self.assertEqual(receipt['delivery_verdict'], 'GOOD')
+            start = datetime.fromisoformat(receipt['scheduled_utc'])
+            observed = datetime.fromisoformat(receipt['observed_utc'])
+            self.assertTrue(start <= observed < start + timedelta(minutes=10))
+            windows.append(start)
+        self.assertEqual(windows, [windows[0] + timedelta(minutes=i * 10) for i in range(3)])
+        self.assertTrue(events['complete']['observed_kubernetes'])
+        self.assertFalse(events['complete']['observed_argo'])

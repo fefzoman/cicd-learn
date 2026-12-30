@@ -1,0 +1,8 @@
+{
+  "incident_detected_utc": "2030-01-01T09:28:00+00:00",
+  "expected": {"source": "inventory", "scheduled_utc": "2030-01-01T09:30:00+00:00"},
+  "observations": [
+    {"http": 200, "pod_ready": true, "image": "D0", "config": "cfg-1", "source": "inventory", "reported_utc": "2030-01-01T09:20:00+00:00", "observed_utc": "2030-01-01T09:31:00+00:00", "body": "good.txt"},
+    {"http": 200, "pod_ready": true, "image": "D0", "config": "cfg-1", "source": "inventory", "reported_utc": "2030-01-01T09:30:00+00:00", "observed_utc": "2030-01-01T09:37:00+00:00", "body": "good.txt"}
+  ]
+}

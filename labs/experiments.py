@@ -8,9 +8,9 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo
 
 from common import ROOT, commit, git, require, run
-from reader import valid_body
+from reader import INTERVAL, valid_body
 from release import (GOOD, START, Lab, Sample, canary, check_sample, digest,
-                     rejected)
+                     encoded, rejected)
 
 
 def ci():
@@ -29,6 +29,18 @@ def ci():
     require(schedule('push-main', True, False)[2] == 'RUN', 'DEV skipped')
     require(schedule('reviewed-release', True, True)[3] == 'RUN', 'promotion skipped')
     print('FAIL fixture → downstream SKIP; repaired main → DEV RUN; reviewed release → prod-sim RUN')
+    # Short object names make the local trace readable; these are not hosted receipts.
+    for event, ref, event_sha, checkout, ok in (
+            ('pull_request', 'refs/pull/11/merge', 'M', 'A', True),
+            ('pull_request', 'refs/pull/11/merge', 'M', 'M', True),
+            ('push-main', 'refs/heads/main', 'U', 'U', False),
+            ('push-main', 'refs/heads/main', 'U', 'U', True),
+            ('reviewed-release', 'refs/heads/main', 'U', 'R', True)):
+        expected = 'R' if event == 'reviewed-release' else event_sha
+        bound = checkout == expected
+        print(event, ref, f'event={event_sha} checkout={checkout} expected={expected}',
+              *schedule(event, ok and bound, reviewed=event == 'reviewed-release'))
+        require(bound == (checkout != 'A'), 'wrong checkout binding')
 
 
 def reproducible(root):
@@ -53,6 +65,30 @@ def reproducible(root):
     print('DIFFERENT with variable timestamps; IDENTICAL after pinning', digest(a))
 
 
+def gitlab():
+    def trace(source, *, protected=False, omit_web_producer=False, checks_pass=True):
+        require(source in {'merge_request_event', 'push', 'web'}, 'workflow rejects source')
+        jobs = ['checks']
+        if source == 'push' or source == 'web' and not omit_web_producer:
+            jobs.append('evidence')
+        deploy = 'dev' if source == 'push' else 'prod-sim' if source == 'web' and protected else None
+        if deploy:
+            require('evidence' in jobs, 'deployment requires excluded evidence producer')
+            jobs.append(deploy if checks_pass else deploy + ':SKIP')
+        return jobs
+
+    rejected('deployment requires excluded evidence producer',
+             lambda: trace('web', protected=True, omit_web_producer=True))
+    for source, protected, passed, expected in (
+            ('merge_request_event', False, True, ['checks']),
+            ('push', True, False, ['checks', 'evidence', 'dev:SKIP']),
+            ('web', False, True, ['checks', 'evidence']),
+            ('web', True, True, ['checks', 'evidence', 'prod-sim'])):
+        jobs = trace(source, protected=protected, checks_pass=passed)
+        require(jobs == expected, 'translated job graph differs')
+        print(source, 'protected' if protected else 'unprotected', *jobs)
+
+
 def identity(lab):
     prior = lab.prod
     saved = lab.registry.pop(prior.digest)
@@ -64,15 +100,60 @@ def identity(lab):
     print('PASS retained digest resolves to baseline source')
 
 
+def oci():
+    manifests = {}
+    for arch in ('arm64', 'amd64'):
+        config = digest(encoded({'architecture': arch, 'os': 'linux'}))
+        manifest = digest(encoded({'config': config, 'layers': [digest(GOOD)]}))
+        manifests[arch] = manifest
+        print(f'linux/{arch}: manifest={manifest} config={config}')
+    index = digest(encoded(manifests))
+    require(len({index, *manifests.values()}) == 3, 'descriptors not distinguished')
+    reviewed = (index, manifests['amd64'])
+
+    def verify(subject):
+        require(subject == reviewed, 'platform subject differs')
+
+    rejected('platform subject differs', lambda: verify((index, manifests['arm64'])))
+    verify((index, manifests['amd64']))
+    print(f'PASS index={index} and reviewed platform; illustrative descriptor bytes, not a registry')
+
+
+def plan_approval():
+    def approve(plan, state, now):
+        return digest(plan), state, now + timedelta(minutes=15)
+
+    def verify(ticket, plan, state, now):
+        subject, reviewed_state, expiry = ticket
+        require(now < expiry and reviewed_state == state and subject == digest(plan), 're-review plan')
+
+    original = b'{"retention_days":30}'
+    replacement = b'{"retention_days":31}'
+    old = approve(original, 'state-41', START)
+    rejected('re-review plan', lambda: verify(old, original, 'state-42', START))
+    rejected('re-review plan', lambda: verify(old, original, 'state-41', old[-1]))
+    rejected('re-review plan', lambda: verify(old, replacement, 'state-41', START))
+    new = approve(replacement, 'state-42', START + INTERVAL)
+    verify(new, replacement, 'state-42', START + INTERVAL)
+    print('PASS replacement bytes, state and new approval; no apply')
+
+
 def quality(root):
     exe = root / 'records'
     run('cc', '-std=c17', '-Wall', '-Wextra', '-Werror', '-pedantic',
         str(ROOT / 'labs/records.c'), '-o', str(exe), cwd=root)
-    for name, ok in [('good', True), ('duplicate', False), ('reordered', True), ('nul', False)]:
-        file = ROOT / f'labs/fixtures/{name}.txt'
+    cases = {'good': GOOD, 'duplicate': (ROOT / 'labs/fixtures/duplicate.txt').read_bytes(),
+             'reordered': (ROOT / 'labs/fixtures/reordered.txt').read_bytes(),
+             'nul': (ROOT / 'labs/fixtures/nul.txt').read_bytes(),
+             'no-terminal-lf': GOOD.removesuffix(b'\n'), 'crlf': GOOD.replace(b'\n', b'\r\n'),
+             'extra-line': GOOD + b'\n', 'missing': b'101\n102\n'}
+    for name, body in cases.items():
+        ok = name in {'good', 'reordered', 'no-terminal-lf'}
+        file = root / 'body.txt'
+        file.write_bytes(body)
         result = run('sh', '-c', '"$1" < "$2"', 'fixture', str(exe), str(file),
                      cwd=root, status=0 if ok else 1)
-        require(valid_body(file.read_bytes()) == ok and (result == b'VALID BODY\n') == ok,
+        require(valid_body(body) == ok and (result == b'VALID BODY\n') == ok,
                 f'{name}: fixture verdict differs')
         print(name, 'PASS' if ok else 'REJECT')
 
@@ -108,11 +189,16 @@ def reconcile(lab):
     print('OUT OF SYNC: live image and config differ')
     sync()
     require(observed == declared, 'live-only drift not reconciled')
-    candidate = lab.candidate(('PR-11',))
+    candidate = lab.candidate(('PR-11',), config='cfg-bad')
     next_state = {'digest': candidate.digest, 'config': candidate.config}
     change = commit(repo, 'Declare candidate', **{'deployment.json': json.dumps(next_state)})
     sync()
-    require(observed == next_state, 'candidate not synced')
+    require(observed == next_state and check_sample(lab.reader(candidate)) == 'INVALID BODY',
+            'expected synced candidate with invalid delivery')
+    observed.update(declared)
+    sync()
+    require(observed == next_state, 'manual rollback unexpectedly survived reconciliation')
+    print('SYNCED but INVALID BODY: a live-only rollback did not change the declaration')
     git(repo, 'revert', '--no-edit', change)
     sync()
     require(observed == declared and check_sample(lab.reader(lab.prod)) == 'GOOD', 'revert failed')
@@ -149,17 +235,16 @@ def supply(lab):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('exercise', choices=['ci', 'build', 'identity', 'quality', 'rollout', 'gitops', 'supply'])
+    offline = {'ci': ci, 'gitlab': gitlab, 'oci': oci, 'plan': plan_approval, 'rollout': rollout}
+    parser.add_argument('exercise', choices=[*offline, 'build', 'identity', 'quality', 'gitops', 'supply'])
     choice = parser.parse_args().exercise
     with TemporaryDirectory(prefix='cicd-experiment-') as temp:
         root = Path(temp)
-        if choice == 'ci':
-            ci()
+        if choice in offline:
+            offline[choice]()
         elif choice == 'build':
             reproducible(root)
         elif choice == 'quality':
             quality(root)
-        elif choice == 'rollout':
-            rollout()
         else:
             {'identity': identity, 'gitops': reconcile, 'supply': supply}[choice](Lab(root))

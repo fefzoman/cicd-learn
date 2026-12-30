@@ -1,6 +1,6 @@
 """Independent consumer contract shared by the local delivery exercises."""
 import argparse
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 RECORDS = {b'101', b'102', b'103'}
@@ -17,6 +17,8 @@ def valid_body(body):
 
 def verdict(source, scheduled, observed_source, observed_interval, observed_at, body):
     times = (scheduled, observed_interval, observed_at)
+    if not isinstance(body, bytes) or any(not isinstance(t, datetime) for t in times):
+        return 'MALFORMED'
     if any(t.utcoffset() != timedelta(0) for t in times):
         return 'WRONG UTC'
     if scheduled.minute % 10 or scheduled.second or scheduled.microsecond:
@@ -26,6 +28,13 @@ def verdict(source, scheduled, observed_source, observed_interval, observed_at, 
     if not scheduled <= observed_at < scheduled + INTERVAL:
         return 'OUTSIDE WINDOW'
     return 'GOOD' if valid_body(body) else 'INVALID BODY'
+
+
+def exchange(source, scheduled, attempt_id, observed_at, body, delivery):
+    return {'schema_version': 1, 'source': source, 'scheduled_utc': scheduled.isoformat(),
+            'attempt_id': attempt_id, 'observed_utc': observed_at.isoformat() if observed_at else None,
+            'body_verdict': 'UNKNOWN' if body is None else 'VALID' if valid_body(body) else 'INVALID',
+            'delivery_verdict': delivery}
 
 
 if __name__ == '__main__':

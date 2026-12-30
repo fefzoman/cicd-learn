@@ -45,8 +45,7 @@ def terraform(root):
     print('PASS Terraform fmt, validate, reject six days, show a 30-day plan; no apply')
 
 
-def docker(root):
-    # Refuse remote engines and never remove a tag we did not create.
+def docker_base(root):
     require(run('docker', 'context', 'show', cwd=root).strip().decode()
             in {'desktop-linux', 'default'}, 'select a local Docker context first')
     require(not os.environ.get('DOCKER_HOST') and not os.environ.get('DOCKER_CONTEXT'),
@@ -57,11 +56,20 @@ def docker(root):
     base = next(line.split('=', 1)[1] for line in
                 (ROOT / 'examples/Dockerfile').read_text().splitlines() if line.startswith('ARG BASE='))
     run('docker', 'image', 'inspect', base, cwd=root)
+    return base
+
+
+def build_image(root, tag):
+    docker_base(root)
+    run('docker', 'build', '--network=none', '--pull=false', '-f', 'examples/Dockerfile',
+        '-t', tag, '.', cwd=ROOT, timeout=120)
+
+
+def docker(root):
     tag = f'cicd-learn-{root.name}:local'
     built = False
     try:
-        run('docker', 'build', '--network=none', '--pull=false', '-f', 'examples/Dockerfile',
-            '-t', tag, '.', cwd=ROOT, timeout=120)
+        build_image(root, tag)
         built = True
         prefix = ('docker', 'run', '--rm', '--pull=never', '--network=none', '--memory=128m',
                   '--pids-limit=32', '--cpus=1', '--read-only', '--cap-drop=ALL',

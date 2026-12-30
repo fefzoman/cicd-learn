@@ -1,4 +1,4 @@
-.PHONY: site verify integration docker browser
+.PHONY: site verify integration docker browser rollout
 
 site:
 	python3 tools/site.py
@@ -17,3 +17,6 @@ docker:
 
 browser:
 	node tests/browser.mjs
+
+rollout:
+	python3 labs/rollout.py --evidence "$(EVIDENCE)"

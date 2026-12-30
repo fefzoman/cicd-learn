@@ -2,6 +2,8 @@
 const get = id => document.getElementById(id);
 const pages = [...document.querySelectorAll('main > article')];
 const lessons = pages.filter(page => page.dataset.week);
+const intensive = lessons.filter(p => p.dataset.week !== '+')
+  .sort((a, b) => Number(a.dataset.week) - Number(b.dataset.week));
 const ids = lessons.map(page => page.id);
 const key = 'cicd-learn.progress.v1';
 const statuses = ['pending', 'simulated', 'local', 'blocked'];
@@ -43,8 +45,11 @@ function render() {
   get('notes').value = row.notes;
   document.documentElement.dataset.theme = state.theme;
   get('theme').setAttribute('aria-pressed', String(state.theme === 'dark'));
-  const next = lessons.find(p => (state.path === 'full' || p.dataset.week !== '+')
-    && (!state.entries[p.id]?.done || ['pending', 'blocked'].includes(state.entries[p.id].lab)));
+  for (const node of document.querySelectorAll('[data-route]')) {
+    node.hidden = node.dataset.route !== state.path;
+  }
+  const next = (state.path === 'full' ? lessons : intensive).find(p =>
+    !state.entries[p.id]?.done || ['pending', 'blocked'].includes(state.entries[p.id].lab));
   const resume = get('resume');
   const chapter = next?.id;
   const entry = state.entries[chapter];
@@ -63,6 +68,8 @@ function route(focus = false) {
     if (a.hash === '#' + page.id) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  const extension = target?.closest('section[data-route="full"]');
+  if (extension) extension.hidden = false;
   if (target?.id === 'main') get('main').focus();
   else if (focus || target) {
     if (target && target !== page) {

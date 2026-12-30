@@ -35,4 +35,4 @@ Follow module order for the complete course. For the intensive path, complete th
 
 Keep two changes on main but approve only one. Construct a candidate from the previous release plus the approved change and its dependencies. Build once, validate in staging and promote the same digest. Tag the exact reviewed candidate.
 
-**Pass criteria** · Prove the other change is absent. Demonstrate HOLD with no canary evidence, rejection of an invalid body and rollback within 20 minutes. Save the manifest, receipts and reader verdict.
+**Pass criteria** · Prove the other change is absent. Demonstrate HOLD with no canary evidence, a sealed ABORT despite omitted evidence, and promotion only from a clean new round. Save the manifest, receipts and reader verdict. In simulation, separate modeled opportunities from code runtime. In the optional Minikube run, time first durable verified recovery against 20 minutes and record two later UTC confirmations separately.

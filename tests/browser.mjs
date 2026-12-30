@@ -122,6 +122,32 @@ try {
   assert.equal(await ev("notes.value"), '<b>literal</b>');
   await load('?reload#progress', 'progress');
   assert.equal(await ev("notes.value"), '<b>literal</b>');
+  const older = join(folder, 'older-v1.json');
+  await writeFile(older, JSON.stringify({version: 1, theme: 'light', path: 'intensive',
+    entries: Object.fromEntries(Array.from({length: 7}, (_, i) => [
+      'CI0' + (i + 1), {done: true, lab: 'simulated', notes: 'legacy'}
+    ]))}));
+  const {root: reloadedRoot} = await send('DOM.getDocument');
+  const {nodeId: reloadedInput} = await send('DOM.querySelector',
+    {nodeId: reloadedRoot.nodeId, selector: '#backup'});
+  await send('DOM.setFileInputFiles', {nodeId: reloadedInput, files: [older]});
+  await until(() => ev("document.getElementById('path').value === 'intensive'"), 'older version 1 import');
+  await load('?intensive#home', 'home');
+  assert.equal(await ev("document.getElementById('resume').hash"), '#CI09');
+  assert.equal(await ev(`document.querySelector('aside nav:not([hidden]) a[href="#CI08"]')`), null);
+  await load('?intensive#CI07', 'CI07');
+  await ev("document.querySelector('#CI07 .pager:not([hidden]) span:last-child a').focus()");
+  await key('Enter', 13);
+  await assertVisible('CI09');
+  await load('?intensive#CI08-lab', 'CI08');
+  assert.equal(await ev("document.querySelector('#CI08 .pager:not([hidden]) a').hash"), '#CI09');
+  await load('?intensive#CI13-live', 'CI13');
+  await until(() => ev("document.activeElement.id === 'CI13-live'"), 'full extension bookmark');
+  await load('?intensive#progress', 'progress');
+  await ev("document.getElementById('path').value = 'full'; document.getElementById('path').dispatchEvent(new Event('change'))");
+  await load('?full#home', 'home');
+  assert.equal(await ev("document.getElementById('resume').hash"), '#CI08');
+  await load('?full#progress', 'progress');
   await ev("void Object.defineProperty(window, 'localStorage', {configurable: true, get() {throw new Error('blocked')}})");
   await ev("notes.value = 'tab only'; notes.dispatchEvent(new Event('input'))");
   assert.match(await ev("document.getElementById('status').textContent"), /storage unavailable/i);

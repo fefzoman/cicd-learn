@@ -15,23 +15,33 @@ def modules():
 def render():
     rows = [row for row in modules() if (ROOT / f'chapters/{row[0]}.html').is_file()]
     links = {i: f'<a href="#{i}">{i} · {html.escape(topic)}</a>' for i, _, topic, _ in rows}
+    intensive = sorted((row for row in rows if row[1].isdigit()), key=lambda row: int(row[1]))
     sections = [('Integration and checks', rows[:9]), ('Promotion and recovery', rows[9:])]
     nav = ''.join(f'<h3>{label}</h3><ul>' + ''.join(
         f'<li>{links[i]}</li>' for i, *_ in group) + '</ul>' for label, group in sections if group)
-    weeks = ''.join(f'<section><h3>{label}</h3><ol>' + ''.join(
-        f'<li>{links[i]}</li>' for i, week, _, _ in rows if week == key) + '</ol></section>'
-        for key, label in [('7', 'Week 7'), ('8', 'Week 8'), ('+', 'Further study (+)')]
-        if any(r[1] == key for r in rows))
+    weeks = ''.join(f'<section><h3>Week {key}</h3><ol>' + ''.join(
+        f'<li>{links[i]}</li>' for i, week, _, _ in intensive if week == key) + '</ol></section>'
+        for key in dict.fromkeys(row[1] for row in intensive))
     pages = []
-    for idx, (i, week, topic, outcome) in enumerate(rows):
-        prev = links[rows[idx - 1][0]] if idx else '<a href="#home">Overview</a>'
-        nxt = links[rows[idx + 1][0]] if idx + 1 < len(rows) else '<a href="#progress">Progress</a>'
+    for i, week, topic, outcome in rows:
+        pagers = []
+        for mode, order in [('full', rows), ('intensive', intensive)]:
+            if i not in [row[0] for row in order]:
+                following = next((links[row[0]] for row in order if row[0] > i),
+                                 '<a href="#progress">Progress</a>')
+                pagers.append(f'<nav class="pager" data-route="{mode}" hidden aria-label="{i} intensive lesson navigation"><span>Optional bookmark</span><span>Next: {following}</span></nav>')
+                continue
+            idx = next(k for k, row in enumerate(order) if row[0] == i)
+            prev = links[order[idx - 1][0]] if idx else '<a href="#home">Overview</a>'
+            nxt = links[order[idx + 1][0]] if idx + 1 < len(order) else '<a href="#progress">Progress</a>'
+            hidden = ' hidden' if mode == 'intensive' else ''
+            pagers.append(f'<nav class="pager" data-route="{mode}"{hidden} aria-label="{i} {mode} lesson navigation"><span>Previous: {prev}</span><span>Next: {nxt}</span></nav>')
         pages.append(f'''<article id="{i}" tabindex="-1" data-week="{week}">
 <header class="hero"><p class="eyebrow">Fieldnotes / {i} / {'Further study' if week == '+' else 'Week ' + week}</p>
 <h1 tabindex="-1">{html.escape(topic)}</h1><p class="outcome">{html.escape(outcome)}</p></header>
 {(ROOT / f'chapters/{i}.html').read_text()}
 <p><a href="#progress" data-record="{i}">Record {i} evidence</a></p>
-<nav class="pager" aria-label="{i} lesson navigation"><span>Previous: {prev}</span><span>Next: {nxt}</span></nav>
+{''.join(pagers)}
 </article>''')
     options = ''.join(f'<option value="{i}">{i} · {html.escape(t)}</option>' for i, _, t, _ in rows)
     return f'''<!doctype html>
@@ -42,13 +52,14 @@ def render():
 <header class="site"><a href="#home">Delivery <span>/</span> Fieldnotes</a><a href="#progress">Progress</a>
 <button id="theme" type="button" hidden aria-pressed="false">Dark theme</button></header>
 <div class="layout"><aside><details id="contents" open><summary>Course contents</summary>
-<nav aria-label="Full course order"><a href="#home">Overview</a>{nav}</nav>
+<nav aria-label="Full course order" data-route="full"><a href="#home">Overview</a>{nav}</nav>
+<nav aria-label="Intensive week order" data-route="intensive" hidden><a href="#home">Overview</a>{weeks}</nav>
 </details></aside><main id="main" tabindex="-1">
 <article id="home" tabindex="-1"><header class="hero"><p class="eyebrow">Month 2 / Delivery and release engineering</p>
 <h1 tabindex="-1">Ship only what<br>you <em>reviewed</em>.</h1>
 <p class="lede">A ten-minute data delivery service says it ran successfully. Did the reader see the right records on time, from the artifact you actually tested?</p>
 <div class="actions"><a class="primary" href="#CI01">Start CI01 →</a><a id="resume" href="#CI01" hidden>Resume</a></div></header>
-<section><h2>Study in dependency order</h2><p>Use the full order in Course contents, or follow weeks 7 and 8 below for the intensive path. Further study is fully authored but not a prerequisite for week 8.</p>
+<section><h2>Study in dependency order</h2><p>Choose a <a href="#progress">study path in Progress</a> to change Contents, Previous, Next and Resume together. Week 7 builds the candidate and its checks; week 8 promotes and recovers it. <a href="#CI08">CI08</a> is full-route further study, not a prerequisite.</p>
 {weeks}</section><section><h2>Prepare your lab</h2><p>Bring Git, shell, container, Kubernetes rollout and basic Terraform experience. Use Python 3.10+, Git 2.28+, a C17 compiler and Make for local verification. Helm and Terraform add offline integration; container integration is explicit opt-in. Start each command in the checkout root.</p>
 <p>Everything is synthetic: no pushes, provider credentials, real approvals, shared clusters or alerts. <a href="README.md">Setup and verification</a> · <a href="plan.md">Authoring and acceptance ledger</a>.</p></section></article>
 {''.join(pages)}

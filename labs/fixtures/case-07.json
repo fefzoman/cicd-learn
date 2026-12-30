@@ -1,0 +1,6 @@
+{
+  "review": {"selected": ["PR-11"], "tree": "T1", "source": "R1", "digest": "D1"},
+  "run": {"event": "push", "ref": "refs/heads/main", "event_sha": "M2", "checkout": "M2", "conclusion": "success", "digest": "D2"},
+  "proposed": {"tree": "T2", "source": "M2", "digest": "D2", "stage_verdict": "GOOD"},
+  "trees": {"T1": ["body.txt", "sort.txt"], "T2": ["body.txt", "sort.txt", "extra.txt"]}
+}

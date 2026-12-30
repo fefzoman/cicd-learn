@@ -49,6 +49,20 @@ def exercise():
         record(db, 'inventory', '2030-01-01T10:40:00Z', 11, 'old-writer')
         if db.execute('SELECT amount_cents FROM ledger WHERE amount=11').fetchone() != (None,):
             raise RuntimeError('expected new row to need backfill')
+        db.execute('SAVEPOINT contract_trial')
+        db.execute('ALTER TABLE ledger DROP COLUMN amount')
+        try:
+            db.execute('SELECT sum(amount) FROM ledger')
+        except sqlite3.OperationalError as exc:
+            if 'no such column: amount' not in str(exc):
+                raise
+            print('REJECT old reader after contract: amount absent')
+        else:
+            raise RuntimeError('old reader accepted incompatible schema')
+        db.execute('ROLLBACK TO contract_trial')
+        db.execute('RELEASE contract_trial')
+        if db.execute('SELECT sum(amount) FROM ledger').fetchone() != (66,):
+            raise RuntimeError('compatible schema not restored')
         print('PASS 10 keys, 55 units, 5500 cents; expanded schema retains old read path')
 
 

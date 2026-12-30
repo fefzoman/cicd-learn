@@ -20,6 +20,9 @@ jobs:
       - uses: actions/checkout@v4 # For a real repository, pin audited full commit SHAs.
         with:
           persist-credentials: false
+      - run: |
+          printf 'event=%s ref=%s event_sha=%s checkout=%s\n' "$GITHUB_EVENT_NAME" "$GITHUB_REF" "$GITHUB_SHA" "$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - run: make verify
   evidence:
     needs: checks
@@ -42,6 +45,9 @@ jobs:
     needs: evidence
     runs-on: ubuntu-24.04
     environment: dev
+    concurrency:
+      group: delivery-dev
+      cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -52,6 +58,9 @@ jobs:
     needs: evidence
     runs-on: ubuntu-24.04
     environment: prod-sim # Configure required reviewers and branch policy outside YAML.
+    concurrency:
+      group: delivery-prod-sim
+      cancel-in-progress: false
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4

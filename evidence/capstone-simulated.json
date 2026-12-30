@@ -1,17 +1,19 @@
 {
   "simulation": true,
   "manifest": {
-    "base": "607ae16943375ff4d4534d164011e01f87cb4f4d",
-    "source": "4a6fbce62c888818a5a3ed639e59c184caa45800",
+    "base": "527269790b22828cf59a01e3039798d71e3b2dee",
+    "source": "d084d05544dbcb97cbdc436441d9e735f7920ca9",
     "selected": [
       "PR-11"
     ],
-    "digest": "sha256:0122d6acac02015b1ce2dde952ee135bf2ea951ad5246c8f2e5258b59aee8b86",
+    "digest": "sha256:6d22786bd37a7f2eaa7ee9c0f33456fad7072786dc5e1f269bfd9398d81dc061",
     "config": "cfg-2",
     "tag": "v1.1.0",
+    "build_id": 3,
+    "selection_revision": "sha256:1939c42668ddbce5beeea7bb5b8b603d28cd69c1fa4f305dbd9a5f20d6d78474",
     "changes": {
       "PR-11": {
-        "commit": "38a069be6264afcd233a1255a9602de1eb00c903",
+        "commit": "d084d05544dbcb97cbdc436441d9e735f7920ca9",
         "label": "eligible",
         "group": ""
       }
@@ -25,50 +27,145 @@
     ],
     "changes": {
       "PR-11": {
-        "commit": "59d17c236f0ce4e92e2c4395b499a22d0034071b",
+        "commit": "fb9c798cfc8eeb8c2aa1e071ff255ac7c267ce2e",
         "label": "eligible",
         "group": ""
       },
       "PR-13": {
-        "commit": "c47e9692522cd3c13d97efb857a75906131d0f2a",
+        "commit": "dedfcec4c9d9a0d7426d2f61ff7c39ede0c76c90",
         "label": "eligible",
         "group": "schema-v2"
       },
       "PR-15": {
-        "commit": "c57e63689569efd07122f8cf77591bc3681b9190",
+        "commit": "04d8de3f5df7963175382a24d9633002c363bfbd",
         "label": "eligible",
         "group": "schema-v2"
       }
-    }
+    },
+    "old_baseline": "82acdbf97501754e0e7c080d8f3c7b0dd5411ad2",
+    "stale_after_hotfix": true
+  },
+  "hotfix_rehearsal": {
+    "selected": [
+      "PR-14"
+    ],
+    "tag": "v1.0.1",
+    "tag_target": "ddd418318656d1adbd9d65229fdbbc10ed96ae07",
+    "files": [
+      "body.txt",
+      "fix.txt"
+    ]
   },
   "stage": {
-    "digest": "sha256:0122d6acac02015b1ce2dde952ee135bf2ea951ad5246c8f2e5258b59aee8b86",
+    "digest": "sha256:6d22786bd37a7f2eaa7ee9c0f33456fad7072786dc5e1f269bfd9398d81dc061",
     "config": "cfg-2",
+    "build_id": 3,
     "reader": "GOOD",
-    "source": "4a6fbce62c888818a5a3ed639e59c184caa45800",
+    "source": "d084d05544dbcb97cbdc436441d9e735f7920ca9",
     "visible": "2030-01-01T09:01:00+00:00"
   },
-  "dev_digest": "sha256:acef19a95145a38b75a5a8d50e5c55fcc810c5657452f9570b1d9955e2657acf",
-  "prod_sim_digest_before_rollback": "sha256:0122d6acac02015b1ce2dde952ee135bf2ea951ad5246c8f2e5258b59aee8b86",
+  "dev_digest": "sha256:0cddf785f589fbc51551b630b582218d9df840d00c75388ce68244210b240e18",
+  "prod_sim_digest_before_rollback": "sha256:6d22786bd37a7f2eaa7ee9c0f33456fad7072786dc5e1f269bfd9398d81dc061",
+  "prod_sim_build_before_rollback": 3,
   "prod_sim_config_before_rollback": "cfg-2",
-  "canary": [
+  "manifest_revision": "sha256:ce2b06a219bd223ce2137fb4ac8109b3f59a3496acb2a6b6882196dc76596ffc",
+  "canary_rounds": [
     {
-      "interval": "2030-01-01T09:00:00+00:00",
-      "visible": "2030-01-01T09:01:00+00:00",
-      "attempt": 1,
-      "reader": "GOOD"
+      "candidate": "d084d05544dbcb97cbdc436441d9e735f7920ca9",
+      "digest": "sha256:6d22786bd37a7f2eaa7ee9c0f33456fad7072786dc5e1f269bfd9398d81dc061",
+      "config": "cfg-2",
+      "cohort": "inventory-canary",
+      "opening": "2030-01-01T09:00:00+00:00",
+      "cutoff": "2030-01-01T09:30:00+00:00",
+      "expected_windows": [
+        "2030-01-01T09:00:00+00:00",
+        "2030-01-01T09:10:00+00:00",
+        "2030-01-01T09:20:00+00:00"
+      ],
+      "decision": "ABORT",
+      "decided_utc": "2030-01-01T09:32:00+00:00",
+      "receipts": [
+        {
+          "schema_version": 1,
+          "source": "inventory",
+          "scheduled_utc": "2030-01-01T09:00:00+00:00",
+          "attempt_id": "1",
+          "observed_utc": "2030-01-01T09:01:00+00:00",
+          "body_verdict": "VALID",
+          "delivery_verdict": "GOOD"
+        },
+        {
+          "schema_version": 1,
+          "source": "inventory",
+          "scheduled_utc": "2030-01-01T09:10:00+00:00",
+          "attempt_id": "2",
+          "observed_utc": "2030-01-01T09:11:00+00:00",
+          "body_verdict": "VALID",
+          "delivery_verdict": "GOOD"
+        },
+        {
+          "schema_version": 1,
+          "source": "inventory",
+          "scheduled_utc": "2030-01-01T09:20:00+00:00",
+          "attempt_id": "3",
+          "observed_utc": "2030-01-01T09:21:00+00:00",
+          "body_verdict": "VALID",
+          "delivery_verdict": "GOOD"
+        },
+        {
+          "schema_version": 1,
+          "source": "inventory",
+          "scheduled_utc": "2030-01-01T09:31:00+00:00",
+          "attempt_id": "4",
+          "observed_utc": "2030-01-01T09:32:00+00:00",
+          "body_verdict": "VALID",
+          "delivery_verdict": "WRONG SCHEDULE"
+        }
+      ]
     },
     {
-      "interval": "2030-01-01T09:10:00+00:00",
-      "visible": "2030-01-01T09:11:00+00:00",
-      "attempt": 1,
-      "reader": "GOOD"
-    },
-    {
-      "interval": "2030-01-01T09:20:00+00:00",
-      "visible": "2030-01-01T09:21:00+00:00",
-      "attempt": 1,
-      "reader": "GOOD"
+      "candidate": "d084d05544dbcb97cbdc436441d9e735f7920ca9",
+      "digest": "sha256:6d22786bd37a7f2eaa7ee9c0f33456fad7072786dc5e1f269bfd9398d81dc061",
+      "config": "cfg-2",
+      "cohort": "inventory-canary",
+      "opening": "2030-01-01T09:40:00+00:00",
+      "cutoff": "2030-01-01T10:10:00+00:00",
+      "expected_windows": [
+        "2030-01-01T09:40:00+00:00",
+        "2030-01-01T09:50:00+00:00",
+        "2030-01-01T10:00:00+00:00"
+      ],
+      "decision": "PASS",
+      "decided_utc": "2030-01-01T10:10:00+00:00",
+      "receipts": [
+        {
+          "schema_version": 1,
+          "source": "inventory",
+          "scheduled_utc": "2030-01-01T09:40:00+00:00",
+          "attempt_id": "1",
+          "observed_utc": "2030-01-01T09:41:00+00:00",
+          "body_verdict": "VALID",
+          "delivery_verdict": "GOOD"
+        },
+        {
+          "schema_version": 1,
+          "source": "inventory",
+          "scheduled_utc": "2030-01-01T09:50:00+00:00",
+          "attempt_id": "2",
+          "observed_utc": "2030-01-01T09:51:00+00:00",
+          "body_verdict": "VALID",
+          "delivery_verdict": "GOOD"
+        },
+        {
+          "schema_version": 1,
+          "source": "inventory",
+          "scheduled_utc": "2030-01-01T10:00:00+00:00",
+          "attempt_id": "3",
+          "observed_utc": "2030-01-01T10:01:00+00:00",
+          "body_verdict": "VALID",
+          "delivery_verdict": "GOOD"
+        }
+      ]
     }
   ],
   "negative_controls": {
@@ -76,24 +173,55 @@
     "no_samples": "HOLD",
     "two_samples": "HOLD"
   },
-  "tag_target": "4a6fbce62c888818a5a3ed639e59c184caa45800",
+  "tag_target": "d084d05544dbcb97cbdc436441d9e735f7920ca9",
   "selected_files": [
     "body.txt",
     "sort.txt"
   ],
   "rollback": {
     "release": {
-      "base": "607ae16943375ff4d4534d164011e01f87cb4f4d",
-      "source": "607ae16943375ff4d4534d164011e01f87cb4f4d",
+      "base": "527269790b22828cf59a01e3039798d71e3b2dee",
+      "source": "527269790b22828cf59a01e3039798d71e3b2dee",
       "selected": [],
-      "digest": "sha256:bc47de99106f2497cdaf2174c46781ed2a908626e93b939add095121285f50a9",
+      "digest": "sha256:d1ea5c79215795bb072e1de6ef7664f83f8b5b4be4ef4d1473301f432d7df7c3",
       "config": "cfg-1",
-      "tag": "v1.0.0"
+      "tag": "v1.0.0",
+      "build_id": 1,
+      "selection_revision": ""
     },
     "reader": [
       "GOOD",
       "GOOD"
     ],
-    "local_seconds": 0.00030633294954895973
+    "local_seconds": 7.712515071034431e-05,
+    "first_verified": {
+      "schema_version": 1,
+      "source": "inventory",
+      "scheduled_utc": "2030-01-01T10:20:00+00:00",
+      "attempt_id": "1",
+      "observed_utc": "2030-01-01T10:21:00+00:00",
+      "body_verdict": "VALID",
+      "delivery_verdict": "GOOD"
+    },
+    "confirmations": [
+      {
+        "schema_version": 1,
+        "source": "inventory",
+        "scheduled_utc": "2030-01-01T10:30:00+00:00",
+        "attempt_id": "1",
+        "observed_utc": "2030-01-01T10:31:00+00:00",
+        "body_verdict": "VALID",
+        "delivery_verdict": "GOOD"
+      },
+      {
+        "schema_version": 1,
+        "source": "inventory",
+        "scheduled_utc": "2030-01-01T10:40:00+00:00",
+        "attempt_id": "1",
+        "observed_utc": "2030-01-01T10:41:00+00:00",
+        "body_verdict": "VALID",
+        "delivery_verdict": "GOOD"
+      }
+    ]
   }
 }

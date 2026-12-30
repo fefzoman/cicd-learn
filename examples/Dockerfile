@@ -7,6 +7,7 @@ RUN python reader.py good.txt
 FROM ${BASE}
 WORKDIR /app
 COPY --from=check /app/reader.py /app/good.txt ./
+COPY labs/serve.py ./
 USER 65532:65532
 ENTRYPOINT ["python", "/app/reader.py"]
 CMD ["/app/good.txt"]
