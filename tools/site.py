@@ -1,15 +1,51 @@
-"""Assemble a dependency-free, offline reader from the curriculum and fragments."""
+"""Build the offline HTML reader from the ordered lesson metadata and HTML fragments."""
 import argparse
 import html
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def modules():
-    return re.findall(r'^\| (CI\d\d) \| (.*?) \| (.*?) \| (.*?) \|$',
-                      (ROOT / 'CURRICULUM.md').read_text(), re.M)
+    # Stable ID, intensive week (+ for optional study), title, practical outcome.
+    return [
+        ('CI01', '7', 'Git internals',
+         'Trace commits, trees, refs, tags and detached HEAD through a release.'),
+        ('CI02', '7', 'Integration strategies',
+         'Model a single main branch, selective promotion, grouped changes and a hotfix.'),
+        ('CI03', '7', 'Continuous integration',
+         'Define triggers, dependencies, failure handling and required checks.'),
+        ('CI04', '7', 'Reproducible builds',
+         'Pin dependencies and compare outputs from two clean builds.'),
+        ('CI05', '7', 'Container images',
+         'Use a multi-stage build, inspect layers and run as a non-root user.'),
+        ('CI06', '7', 'Artifact identity',
+         'Record immutable digests, build provenance, registry retention and rollback availability.'),
+        ('CI07', '7', 'GitHub Actions',
+         'Build a workflow with jobs, runners, permissions, artifacts and environment approval.'),
+        ('CI08', '+', 'GitLab CI/CD',
+         'Translate the workflow into stages, rules, protected environments and runner policies.'),
+        ('CI09', '7', 'Quality gates',
+         'Exercise C fixtures, Python tests, Helm rendering and Terraform validation. Block a bad candidate.'),
+        ('CI10', '8', 'Environment promotion',
+         'Deploy main automatically to DEV and promote reviewed artifacts to prod-sim.'),
+        ('CI11', '8', 'Release manifest and versioning',
+         'Record eligible PRs, dependencies, source revisions, tested digest, configuration and release tag.'),
+        ('CI12', '8', 'Deployment patterns',
+         'Compare rolling, blue-green and canary exposure, sample sufficiency and rollback triggers.'),
+        ('CI13', '8', 'Helm delivery',
+         'Review resolved values, rendered resources, rollout status and rollback history.'),
+        ('CI14', '8', 'GitOps and Argo CD',
+         'Reconcile desired state, detect drift and rehearse reverting the declared version.'),
+        ('CI15', '8', 'Infrastructure delivery',
+         'Separate infrastructure planning and approval from application promotion.'),
+        ('CI16', '8', 'Supply chain controls',
+         'Use scoped short-lived identities, dependency checks, an SBOM and artifact verification.'),
+        ('CI17', '8', 'Rollback and schema changes',
+         'Plan compatible expansion, backfill, migration, rollback and later cleanup.'),
+        ('CI18', '8', 'Release incident',
+         'Time recovery from a bad image or configuration. Verify data as well as readiness.'),
+    ]
 
 
 def render():
@@ -59,9 +95,13 @@ def render():
 <h1 tabindex="-1">Ship only what<br>you <em>reviewed</em>.</h1>
 <p class="lede">A ten-minute data delivery service says it ran successfully. Did the reader see the right records on time, from the artifact you actually tested?</p>
 <div class="actions"><a class="primary" href="#CI01">Start CI01 →</a><a id="resume" href="#CI01" hidden>Resume</a></div></header>
+<details><summary>What to demonstrate in the integrated lab</summary>
+<p>Keep two changes on main but approve only one. Construct a candidate from the previous release plus the approved change and its dependencies. Build once, validate in staging and promote the same digest. Tag the exact reviewed candidate.</p>
+<p><strong>Pass criteria</strong> · Prove the other change is absent. Demonstrate HOLD with no canary evidence, a sealed ABORT despite omitted evidence, and promotion only from a clean new round. Save the manifest, receipts and reader verdict. In simulation, separate modeled opportunities from code runtime. In the optional Minikube run, time first durable verified recovery against 20 minutes and record two later UTC confirmations separately.</p>
+</details>
 <section><h2>Study in dependency order</h2><p>Choose a <a href="#progress">study path in Progress</a> to change Contents, Previous, Next and Resume together. Week 7 builds the candidate and its checks; week 8 promotes and recovers it. <a href="#CI08">CI08</a> is full-route further study, not a prerequisite.</p>
 {weeks}</section><section><h2>Prepare your lab</h2><p>Bring Git, shell, container, Kubernetes rollout and basic Terraform experience. Use Python 3.10+, Git 2.28+, a C17 compiler and Make for local verification. Helm and Terraform add offline integration; container integration is explicit opt-in. Start each command in the checkout root.</p>
-<p>Everything is synthetic: no pushes, provider credentials, real approvals, shared clusters or alerts. <a href="README.md">Setup and verification</a> · <a href="plan.md">Authoring and acceptance ledger</a>.</p></section></article>
+<p>Everything is synthetic: no pushes, provider credentials, real approvals, shared clusters or alerts. Start with Git 2.28+, Python 3.10+ and Bash. For <code>make verify</code>, add Make, Node.js, a C17 compiler and SQLite 3.35+. Run commands from the repository root.</p></section></article>
 {''.join(pages)}
 <article id="progress" tabindex="-1"><header class="hero"><p class="eyebrow">Personal evidence</p><h1 tabindex="-1">Progress and lab notes</h1></header>
 <p>Completion is a study marker, not a pass. Record simulations and tool runs separately; unsupported browser storage keeps notes in this tab only, so export before closing.</p>
