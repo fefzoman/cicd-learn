@@ -14,6 +14,10 @@ suite use Node.js 22+ and installed Chrome or Chromium (`CHROME_BIN` can select
 the executable). The [full course](index.html#home) follows CI01–CI18; the
 intensive path uses weeks 7 and 8 and skips the fully authored CI08.
 
+[CI18](index.html#CI18) links to PERF20 in the optional sibling checkout
+`perfomance-learn` (the GitHub repository name). If your checkout is named
+`performance-learn`, use CI18's local alias link. No rename is needed.
+
 ## Capstone
 
 From the same directory, after CI18:

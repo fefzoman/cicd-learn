@@ -79,16 +79,23 @@ class Course(unittest.TestCase):
                     self.assertEqual(parsed.scheme, 'https')
                     continue
                 target = (ROOT / unquote(parsed.path)).resolve() if parsed.path else index
-                # Optional annotated sibling sources have local explanations.
-                if not target.is_relative_to(ROOT) and not target.exists():
-                    self.assertTrue(href.startswith(('../linux/', '../c-learn/', '../k8s-learn/',
-                        '../docker-learn/', '../observability-learn/', '../terraform-learn/',
-                        '../performance-learn/')))
-                    continue
+                parts = Path(unquote(parsed.path)).parts
+                if (len(parts) >= 3 and parts[0] == '..' and parts[1] in (
+                        'linux', 'c-learn', 'k8s-learn', 'docker-learn',
+                        'observability-learn', 'terraform-learn', 'perfomance-learn', 'performance-learn')
+                        and not (ROOT.parent / parts[1]).exists()):
+                    self.skipTest(f'optional sibling not installed: {parts[1]}')
                 self.assertTrue(target.is_file())
                 if parsed.fragment:
                     target_doc = doc if target == index else Document(target)
                     self.assertIn(unquote(parsed.fragment), target_doc.ids)
+
+    def test_ci18_performance_links(self):
+        chapter = Document(ROOT / 'chapters/CI18.html')
+        self.assertEqual([href for href in chapter.references if href.startswith('../')], [
+            '../perfomance-learn/index.html#PERF20',
+            '../performance-learn/index.html#PERF20',
+        ])
 
     def test_standard_c_clone_link(self):
         href = '../c-learn/lessons/29-file-records.html#record-trace'
